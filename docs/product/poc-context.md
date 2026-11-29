@@ -1101,7 +1101,7 @@ ez-dk-citizen/
 │
 ├── scripts/            # container test workflows and operator setup
 ├── docker-compose*.yml
-├── .github/workflows/  # Stage 6
+├── .github/workflows/  # CI; Stage 6 adds deployment
 ├── GLOSSARY.md
 └── AGENTS.md
 ```
@@ -1344,6 +1344,14 @@ Rules:
 ---
 
 # 17. CI/CD
+
+CI is live ahead of Stage 6: `.github/workflows/ci.yml` runs on every pull
+request to `main` and every push to it. Its `checks` job runs lint, type-check,
+the Docker-free tests, and build; its `containers` job runs `test:dev`,
+`test:integration`, and `test:e2e`. It needs no secrets. `test:roles-anywhere`
+and `test:live-s3` stay manual because they need the workload identity and
+write to the real bucket. Stage 6 extends the workflow from "Build Docker
+images" onward.
 
 Reuse the existing Docker + SSH deployment model.
 
@@ -1903,8 +1911,9 @@ iOS device testing is part of the PoC.
    (Admin static build + `/api/admin/*`) bound to the tailnet; set the S3 CORS
    `admin_production_origin` to the admin site origin.
 4. GHCR.
-5. GitHub Actions. The Admin build job receives no secrets and leaves
-   `VITE_BACKEND_BASE_URL` unset so the Admin calls its page origin.
+5. GitHub Actions: extend the CI workflow (§17) with the deploy job. The Admin
+   build job receives no secrets and leaves `VITE_BACKEND_BASE_URL` unset so
+   the Admin calls its page origin.
 6. SSH deployment.
 7. Drizzle migrations.
 8. health checks.

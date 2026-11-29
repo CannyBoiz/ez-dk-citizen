@@ -90,6 +90,11 @@ The root package coordinates these workspaces:
 | `pnpm test:live-s3`        | Run credential-free regressions, then the opt-in browser-to-S3 tracer.           |
 | `pnpm test:clean`          | Remove Docker resources that interrupted test runs left behind.                  |
 
+CI (`.github/workflows/ci.yml`) runs `lint`, `typecheck`, `test`, `build`,
+`test:dev`, `test:integration`, and `test:e2e` on each pull request to `main`
+and each push to it. `test:roles-anywhere` and `test:live-s3` stay manual: they
+need the workload identity and real S3.
+
 ### Container test runs
 
 `pnpm test:integration` and `pnpm test:e2e` each create a temporary Compose
