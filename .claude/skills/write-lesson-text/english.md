@@ -15,6 +15,11 @@ Input: the reviewed fact list, `.local/lessons/<name>.facts.md`. The fact list, 
 
    - Name each Danish exam term by its English in the term list.
 
-   Done when every line of the fact list is in the Lesson Text, and nothing else is.
+   Done when every fact and quote of the list is in the Lesson Text, and nothing else is.
 3. Reply with the pages and sections the Lesson Text used, as the Admin's Lesson Source fields take them: the Source, page from and page to, and section reference. A Lesson Source holds one page range, so when the pages used are not one run, list each page too.
-4. Stop for the admin's review. Once they are happy with it, step 2 is `/write-lesson-text .local/lessons/<name>.en.md`.
+4. Stop for the admin's review. Once they are happy with it, tell them to start a new session for step 2, so the fact list is out of context:
+
+   ```text
+   /clear
+   /write-lesson-text .local/lessons/<name>.en.md
+   ```
