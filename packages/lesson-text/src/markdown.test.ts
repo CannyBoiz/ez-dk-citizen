@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { narrationScript, noteLabels, parse } from "./markdown.ts";
+import { narrationScript, noteLabels, parse, splitTitle } from "./markdown.ts";
 
 const text = (value: string) => ({ type: "text", value }) as const;
 const paragraph = (value: string) =>
@@ -373,5 +373,50 @@ test("in the narration script, a labelled note reads as label: text in the Langu
   assert.equal(
     narrationScript("> [!CAUTION]\n> Gebyr\n\n> [!TIP] Læs højt.", "da"),
     "Forsigtig: Gebyr\n\nTip: Læs højt.",
+  );
+});
+
+test("a .md file's leading # heading is its Title, and the blank lines after it are dropped from its content", () => {
+  assert.deepEqual(splitTitle("# Grundloven\n\n\nDanmark har en grundlov.\n"), {
+    title: "Grundloven",
+    content: "Danmark har en grundlov.\n",
+  });
+});
+
+test("a .md file without a leading # heading has no Title, and all of it is its content", () => {
+  assert.deepEqual(splitTitle("\nDanmark har en grundlov.\n\n# Senere\n"), {
+    content: "\nDanmark har en grundlov.\n\n# Senere\n",
+  });
+});
+
+test("a .md file's blank lines before its leading # heading are skipped", () => {
+  assert.deepEqual(splitTitle("\n \t\n\n# Grundloven\nTekst"), {
+    title: "Grundloven",
+    content: "Tekst",
+  });
+});
+
+test("a CRLF .md file's line breaks become LF, with or without a Title", () => {
+  assert.deepEqual(splitTitle("# Grundloven\r\n\r\nLinje et\r\nLinje to\r\n"), {
+    title: "Grundloven",
+    content: "Linje et\nLinje to\n",
+  });
+  assert.deepEqual(splitTitle("Linje et\r\nLinje to\rLinje tre"), {
+    content: "Linje et\nLinje to\nLinje tre",
+  });
+});
+
+test("a .md file's leading ## heading is a section, not its Title", () => {
+  assert.deepEqual(splitTitle("## Afsnit\n\nTekst"), {
+    content: "## Afsnit\n\nTekst",
+  });
+});
+
+test("the Title loses its inline markup, and a <br> in it becomes a space", () => {
+  assert.deepEqual(
+    splitTitle(
+      "# **Grund**loven af *1849*, [ændret](https://example.test) ~~nu~~<br>i `dag`\n\nTekst",
+    ),
+    { title: "Grundloven af 1849, ændret nu i dag", content: "Tekst" },
   );
 });

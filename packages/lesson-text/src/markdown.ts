@@ -82,6 +82,41 @@ export function narrationScript(content: string, language: Language): string {
   return parse(content).flatMap(blockTexts).join("\n\n");
 }
 
+// A Lesson Text .md file, as Load .md file reads it: a leading `# heading` is the Title, so it is
+// not repeated in the content.
+export function splitTitle(file: string): {
+  title?: string;
+  content: string;
+} {
+  // A textarea holds LF line breaks, so a CRLF file would never match what it shows.
+  const text = file.replace(/\r\n?/g, "\n");
+  // The first non-blank line, and what follows it.
+  const [, line = "", rest = ""] =
+    /^(?:[ \t]*\n)*(.*)\n?([\s\S]*)$/.exec(text) ?? [];
+  // Only a level-1 heading is the Title; parse reports it as a section.
+  // shortcut: the heading is parsed alone, so a reference link or footnote in it keeps its
+  // brackets; parse it in context if Titles ever carry them.
+  const [heading] = /^ {0,3}#(?!#)/.test(line) ? parse(line) : [];
+  if (heading?.type !== "heading") return { content: text };
+  return {
+    title: titleText(heading.children),
+    content: rest.replace(/^(?:[ \t]*\n)+/, ""),
+  };
+}
+
+// The Title is plain text on one line, so its markup goes and a <br> becomes a space.
+function titleText(inlines: Inline[]): string {
+  return inlines
+    .map((inline) =>
+      inline.type === "text"
+        ? inline.value
+        : inline.type === "break"
+          ? " "
+          : titleText(inline.children),
+    )
+    .join("");
+}
+
 // Leads the first text with a prefix, such as an item's number; with no text, there is nothing to
 // announce.
 function prefixed(prefix: string, [first, ...rest]: string[]) {
