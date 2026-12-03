@@ -89,6 +89,7 @@ The root package coordinates these workspaces:
 | `pnpm test:roles-anywhere` | Build the production-like Backend and prove its mounted Roles Anywhere identity. |
 | `pnpm test:live-s3`        | Run credential-free regressions, then the opt-in browser-to-S3 tracer.           |
 | `pnpm test:clean`          | Remove Docker resources that interrupted test runs left behind.                  |
+| `pnpm narrate`             | Narrate `<file.md> <language>` into an MP3 beside it, through ElevenLabs.        |
 
 CI (`.github/workflows/ci.yml`) runs `lint`, `typecheck`, `test`, `build`,
 `test:dev`, `test:integration`, and `test:e2e` on each pull request to `main`
