@@ -1395,6 +1395,24 @@ ElevenLabs API key
 production .env files
 ```
 
+The ElevenLabs API key is a development-machine secret, used only by the local
+narration script (section 20). It lives in the root `.env` with the other local
+settings, restored from the secrets repo's `backend.dev.sops.env` by
+`just export-secret`. Change it there with `sops edit`, because each restore
+rewrites `.env`. The Backend never receives it: Compose passes the Backend a
+fixed list of variables, not the whole `.env`.
+
+Move the key to its own secret file, read only by the script, when either
+becomes true:
+
+- someone who needs the other development secrets, such as a collaborator or a
+  CI job, should not spend ElevenLabs credit;
+- the whole `.env` starts reaching something else, such as a Compose service
+  with `env_file: .env` or a production configuration copied from the
+  development file.
+
+A production Backend env file never carries the key.
+
 Upload authorization expires after 15 minutes and is write-only and scoped to
 one generated object key.
 
