@@ -84,12 +84,12 @@ export function narrationScript(content: string, language: Language): string {
 
 // A Lesson Text .md file, as Load .md file reads it: a leading `# heading` is the Title, so it is
 // not repeated in the content.
-export function splitTitle(file: string): {
+export function splitTitle(fileText: string): {
   title?: string;
   content: string;
 } {
   // A textarea holds LF line breaks, so a CRLF file would never match what it shows.
-  const text = file.replace(/\r\n?/g, "\n");
+  const text = fileText.replace(/\r\n?/g, "\n");
   // The first non-blank line, and what follows it.
   const [, line = "", rest = ""] =
     /^(?:[ \t]*\n)*(.*)\n?([\s\S]*)$/.exec(text) ?? [];

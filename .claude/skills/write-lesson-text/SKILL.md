@@ -35,4 +35,4 @@ Read these in `docs/product/poc-context.md` before writing a Lesson Text:
 
 ## Term list
 
-[terms.md](terms.md) holds each Danish exam term, meaning a Danish name the learner meets on the exam (an institution, law, office, document or event), with the English and Thai every Lesson Text uses for it.
+[terms.md](terms.md) holds each Danish exam term, meaning a Danish word the Source uses for something Danish the learner may meet on the exam: an institution, law, office, document, event or practice, or a value the material names, such as folkestyre. Each row has the English and Thai every Lesson Text uses for it.

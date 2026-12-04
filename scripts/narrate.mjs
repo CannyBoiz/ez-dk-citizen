@@ -4,7 +4,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-// The package's source, which Node runs as it is, so the script needs no build first.
+// shortcut: imports the package's source, which Node runs as it is, so the script needs no build
+// first; import @ez-dk-citizen/lesson-text once a second script needs the package.
 import {
   narrationScript,
   noteLabels,
