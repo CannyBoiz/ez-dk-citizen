@@ -26,3 +26,7 @@ lerna-debug.log*
 
 # misc
 .DS_Store
+
+# build
+# Also ignored at the root; repeated so a search started inside this package skips its build too.
+dist/

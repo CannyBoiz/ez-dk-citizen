@@ -133,7 +133,7 @@ test("refuses a Language other than da, en or th, without a request", async () =
 });
 
 test("strips the Title of a file that starts with a byte order mark, as Load .md file does", async () => {
-  const { file } = await lessonFile(`﻿${lesson}`);
+  const { file } = await lessonFile(`\uFEFF${lesson}`);
   const { fetch, requests } = fakeFetch(new Response(mp3));
 
   await narrate([file, "th"], { fetch });

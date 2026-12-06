@@ -3,9 +3,8 @@
 name: CI
 
 on:
+  # Every base, so a PR stacked on another one is checked too.
   pull_request:
-    branches:
-      - main
   push:
     branches:
       - main
