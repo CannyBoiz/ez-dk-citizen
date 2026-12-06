@@ -14,9 +14,9 @@ const script = "กฎหมาย (Grundloven)\n\nเคล็ดลับ: จ
 const mp3 = Buffer.alloc(3 * 2 ** 19, 0xff);
 
 // A temporary folder holding one Lesson Text file.
-async function lessonFile(content = lesson, name = "lesson.th.md") {
+async function lessonFile(content = lesson) {
   const folder = await mkdtemp(path.join(tmpdir(), "narrate-"));
-  const file = path.join(folder, name);
+  const file = path.join(folder, "lesson.th.md");
   await writeFile(file, content);
   return { folder, file };
 }
