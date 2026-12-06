@@ -10,9 +10,7 @@ import {
   changeKindSchema,
   type LessonDetail,
   type LessonSummary,
-  lessonDetailSchema,
   lessonListResponseSchema,
-  type PatchLessonRequest,
 } from "@ez-dk-citizen/api-contracts";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -44,21 +42,26 @@ type LessonsRead =
 
 export function Publication({
   call,
-  writeCall,
   lesson,
   dirty,
   busy,
-  onChange,
+  publish,
+  archive,
+  deleteDraft,
   onDelete,
 }: {
+  // For reading the Lesson list; the Lesson commands below make every change.
   call: Call;
-  // `call` for changing the Lesson.
-  writeCall: Call;
   lesson: LessonDetail;
   // Publish waits for every edit to be saved; every action waits for an upload or detach in progress.
   dirty: boolean;
   busy: boolean;
-  onChange: (lesson: LessonDetail) => void;
+  publish: (
+    changeKind: ChangeKind | null,
+    replacesLessonId?: number,
+  ) => Promise<void>;
+  archive: () => Promise<void>;
+  deleteDraft: () => Promise<void>;
   onDelete: () => void;
 }) {
   const archiving = useAction<"archive">();
@@ -91,22 +94,9 @@ export function Publication({
   }, []);
 
   // The backend gives the version. A kind is chosen only when the chapter already has one.
-  async function publish(replaced: LessonSummary | undefined) {
+  async function confirmPublish(replaced: LessonSummary | undefined) {
     try {
-      onChange(
-        await writeCall(
-          {
-            method: "PATCH",
-            path: `/api/admin/lessons/${lesson.id}`,
-            body: {
-              status: "PUBLISHED",
-              ...(changeKind && { changeKind }),
-              ...(replaced && { replacesLessonId: replaced.id }),
-            } satisfies PatchLessonRequest,
-          },
-          lessonDetailSchema,
-        ),
-      );
+      await publish(changeKind, replaced?.id);
     } catch (error) {
       // The chapter's versions changed after the confirmation read them: read again, so the
       // choice the backend asks for, or the Published version it would replace, appears
@@ -119,29 +109,6 @@ export function Publication({
         void readLessons();
       throw error;
     }
-  }
-
-  function archive() {
-    void archiving.run("archive", async () =>
-      onChange(
-        await writeCall(
-          {
-            method: "PATCH",
-            path: `/api/admin/lessons/${lesson.id}`,
-            body: { status: "ARCHIVED" } satisfies PatchLessonRequest,
-          },
-          lessonDetailSchema,
-        ),
-      ),
-    );
-  }
-
-  async function deleteDraft() {
-    await writeCall(
-      { method: "DELETE", path: `/api/admin/lessons/${lesson.id}` },
-      { parse: () => undefined },
-    );
-    onDelete();
   }
 
   // Counted from the Draft's chapter as it is now, which a tab's Save may have changed.
@@ -225,7 +192,7 @@ export function Publication({
             (highest !== undefined && changeKind === null)
           }
           onOpen={() => void readLessons()}
-          onConfirm={() => publish(published)}
+          onConfirm={() => confirmPublish(published)}
         >
           {published ? "Replace" : "Publish"}
         </ConfirmButton>
@@ -236,7 +203,10 @@ export function Publication({
           disabled={waiting}
           message={deleteWarning}
           confirmLabel="Delete"
-          onConfirm={deleteDraft}
+          onConfirm={async () => {
+            await deleteDraft();
+            onDelete();
+          }}
         >
           Delete
         </ConfirmButton>
@@ -247,7 +217,7 @@ export function Publication({
           disabled={waiting}
           message={archiveWarning}
           confirmLabel="Archive"
-          onConfirm={archive}
+          onConfirm={() => void archiving.run("archive", archive)}
         >
           Archive
         </ConfirmButton>

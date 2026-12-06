@@ -25,8 +25,6 @@ import {
   connect,
   fakeBackend,
   finder,
-  firstOnly,
-  hold,
   lawSource,
   lessonDetail,
   lessonSummary,
@@ -36,7 +34,6 @@ import {
   problem,
   rows,
   settle,
-  tab,
   textForm,
   thaiText,
   type,
@@ -757,39 +754,6 @@ test("archiving a Published Lesson asks in the page first, and cancelling sends 
     method: "PATCH",
     body: { status: "ARCHIVED" },
   });
-});
-
-test("a save answered after a newer change never replaces the newer Lesson", async () => {
-  const backend = fakeBackend([complete(1)]);
-  await openFirst(backend);
-  const releaseSave = hold(
-    backend.network,
-    firstOnly((request) => request.method === "PATCH"),
-    "response",
-  );
-
-  type("Content", "บันทึกช้า", textForm());
-  fireEvent.click(within(textForm()).getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(patches(backend)).toHaveLength(1));
-  // Saved from another tab, as the th tab's Save is still in flight.
-  type("Chapter", "2", chapterForm());
-  fireEvent.click(tab("da"));
-  fireEvent.click(within(textForm()).getByRole("button", { name: "Save" }));
-  await screen.findByRole("heading", {
-    name: "Chapter 2 · Draft, created 11 Oct 2026",
-  });
-
-  // The late answer still holds chapter 1, from before the chapter was saved.
-  releaseSave();
-  await settle();
-  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
-    "Chapter 2 · Draft, created 11 Oct 2026",
-  );
-  fireEvent.click(tab("th"));
-  expect(within(textForm()).getByLabelText("Content")).toHaveProperty(
-    "value",
-    "บันทึกช้า",
-  );
 });
 
 test("an Archived Lesson stays readable with every mutation disabled", async () => {

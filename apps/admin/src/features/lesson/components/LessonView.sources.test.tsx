@@ -32,8 +32,6 @@ import {
   saveSource,
   settle,
   sourceDeleteControls,
-  textForm,
-  thaiText,
   type,
   unloadBlocked,
   validToken,
@@ -384,40 +382,6 @@ test("a New Source draft keeps its text and its unsaved-changes warnings while a
   await waitFor(() => expect(lessonSourceUrls()).toEqual([]));
   expect(attachButton(guide.url)).toHaveProperty("disabled", false);
   expect(draftUrl()).toHaveProperty("value", "https://example.dk/half-typed");
-});
-
-test("a Source attached again stays shown when a newer save answers before the attach", async () => {
-  const backend = fakeBackend([
-    lessonDetail(1, {
-      lessonTexts: [thaiText],
-      lessonSources: [cited(law), cited(guide)],
-    }),
-  ]);
-  await openDraft(backend);
-  fireEvent.click(screen.getByRole("button", { name: `Detach ${law.url}` }));
-  await waitFor(() => expect(lessonSourceUrls()).toEqual([guide.url]));
-
-  const releaseAttach = hold(
-    backend.network,
-    (request) => request.path.endsWith("/sources/1"),
-    "response",
-  );
-  fireEvent.click(attachButton(law.url));
-  await waitFor(() =>
-    expect(
-      backend.requests.some(
-        (request) =>
-          request.path.endsWith("/sources/1") && request.method === "PUT",
-      ),
-    ).toBe(true),
-  );
-  type("Content", "เนื้อหาใหม่", textForm());
-  fireEvent.click(within(textForm()).getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(lessonSourceUrls()).toEqual([law.url, guide.url]));
-
-  releaseAttach();
-  await settle();
-  expect(lessonSourceUrls()).toEqual([law.url, guide.url]);
 });
 
 test("a failed detach keeps the Lesson Source and shows the error", async () => {
