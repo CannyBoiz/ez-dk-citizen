@@ -45,9 +45,9 @@ export function Publication({
   lesson,
   dirty,
   busy,
-  publish: publishLesson,
-  archive: archiveLesson,
-  deleteDraft: deleteLesson,
+  publish,
+  archive,
+  deleteDraft,
   onDelete,
 }: {
   // For reading the Lesson list; the Lesson commands below make every change.
@@ -94,9 +94,9 @@ export function Publication({
   }, []);
 
   // The backend gives the version. A kind is chosen only when the chapter already has one.
-  async function publish(replaced: LessonSummary | undefined) {
+  async function confirmPublish(replaced: LessonSummary | undefined) {
     try {
-      await publishLesson(changeKind, replaced?.id);
+      await publish(changeKind, replaced?.id);
     } catch (error) {
       // The chapter's versions changed after the confirmation read them: read again, so the
       // choice the backend asks for, or the Published version it would replace, appears
@@ -109,15 +109,6 @@ export function Publication({
         void readLessons();
       throw error;
     }
-  }
-
-  function archive() {
-    void archiving.run("archive", archiveLesson);
-  }
-
-  async function deleteDraft() {
-    await deleteLesson();
-    onDelete();
   }
 
   // Counted from the Draft's chapter as it is now, which a tab's Save may have changed.
@@ -201,7 +192,7 @@ export function Publication({
             (highest !== undefined && changeKind === null)
           }
           onOpen={() => void readLessons()}
-          onConfirm={() => publish(published)}
+          onConfirm={() => confirmPublish(published)}
         >
           {published ? "Replace" : "Publish"}
         </ConfirmButton>
@@ -212,7 +203,10 @@ export function Publication({
           disabled={waiting}
           message={deleteWarning}
           confirmLabel="Delete"
-          onConfirm={deleteDraft}
+          onConfirm={async () => {
+            await deleteDraft();
+            onDelete();
+          }}
         >
           Delete
         </ConfirmButton>
@@ -223,7 +217,7 @@ export function Publication({
           disabled={waiting}
           message={archiveWarning}
           confirmLabel="Archive"
-          onConfirm={archive}
+          onConfirm={() => void archiving.run("archive", archive)}
         >
           Archive
         </ConfirmButton>

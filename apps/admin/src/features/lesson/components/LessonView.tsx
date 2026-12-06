@@ -141,7 +141,7 @@ export function LessonView({
   // The chapter's backend message goes on its own field; a saved Lesson Text starts the check
   // behind the narration warning.
   async function saveTab(code: LanguageCode, submitted: Values) {
-    const savedText = await editor
+    const savedLanguage = await editor
       .saveTab(code, submitted)
       .catch((caught: unknown) => {
         const message =
@@ -152,13 +152,13 @@ export function LessonView({
         setChapterErrors(message ? { chapter: message } : {});
         throw caught;
       });
-    if (!savedText) return;
+    if (!savedLanguage) return;
     // The audio stays current; the admin decides whether to replace it. The check runs after
     // the save settles, so it never holds the form.
-    void currentAudioExists(savedText).then((exists) =>
+    void currentAudioExists(savedLanguage).then((exists) =>
       setNarrationWarnings((current) => ({
         ...current,
-        [savedText]:
+        [savedLanguage]:
           exists === false ? undefined : { audioKnown: exists === true },
       })),
     );

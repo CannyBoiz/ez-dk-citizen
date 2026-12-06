@@ -1,7 +1,8 @@
 // The Lesson editor's state and every Lesson command: the Lesson as last known, each form's
 // values and dirty state, and the writes that change the Lesson. Every Lesson write is counted
 // while in flight and answers with the whole Lesson, which replaces the one shown only if it
-// is not older; a detach answers with nothing to order, so it never overlaps them.
+// is not older. A detach answers with nothing to order, so it must never overlap them: the
+// page holds Detach back while `writing`, and every Lesson write back while `detaching`.
 import {
   type ChangeKind,
   type LessonDetail,
@@ -34,7 +35,7 @@ export function useLessonEditor(call: Call, lessonId: number) {
   const [error, setError] = useState<unknown>(null);
   // Unsaved edits per form; a form without an entry shows what the backend holds.
   const [edits, setEdits] = useState<Partial<Record<Form, Values>>>({});
-  // Lesson writes in flight: Detach waits for these, and they wait for a detach.
+  // Lesson writes in flight, reported as `writing`.
   const [writes, setWrites] = useState(0);
   const detaching = useAction<number>();
   const path = `/api/admin/lessons/${lessonId}`;
@@ -60,6 +61,11 @@ export function useLessonEditor(call: Call, lessonId: number) {
     } finally {
       setWrites((count) => count - 1);
     }
+  }
+
+  // A Lesson write that answers with the whole Lesson.
+  async function writeLesson(request: Omit<BackendRequest, "token">) {
+    applyLesson(await writeCall(request, lessonDetailSchema));
   }
 
   async function load() {
@@ -109,7 +115,7 @@ export function useLessonEditor(call: Call, lessonId: number) {
     submitted: Partial<Record<Form, Values>>,
     request: Omit<BackendRequest, "token">,
   ) {
-    applyLesson(await writeCall(request, lessonDetailSchema));
+    await writeLesson(request);
     // Edits made while the save was in flight stay unsaved.
     setEdits((current) =>
       Object.fromEntries(
@@ -163,17 +169,12 @@ export function useLessonEditor(call: Call, lessonId: number) {
     );
   }
 
-  async function attach(sourceId: number) {
-    applyLesson(
-      await writeCall(
-        {
-          method: "PUT",
-          path: `${path}/sources/${sourceId}`,
-          body: noReferences,
-        },
-        lessonDetailSchema,
-      ),
-    );
+  function attach(sourceId: number) {
+    return writeLesson({
+      method: "PUT",
+      path: `${path}/sources/${sourceId}`,
+      body: noReferences,
+    });
   }
 
   function detach(sourceId: number) {
@@ -212,37 +213,24 @@ export function useLessonEditor(call: Call, lessonId: number) {
   }
 
   // The backend gives the version. A kind is sent only when the chapter already has one.
-  async function publish(
-    changeKind: ChangeKind | null,
-    replacesLessonId?: number,
-  ) {
-    applyLesson(
-      await writeCall(
-        {
-          method: "PATCH",
-          path,
-          body: {
-            status: "PUBLISHED",
-            ...(changeKind && { changeKind }),
-            ...(replacesLessonId !== undefined && { replacesLessonId }),
-          } satisfies PatchLessonRequest,
-        },
-        lessonDetailSchema,
-      ),
-    );
+  function publish(changeKind: ChangeKind | null, replacesLessonId?: number) {
+    return writeLesson({
+      method: "PATCH",
+      path,
+      body: {
+        status: "PUBLISHED",
+        ...(changeKind && { changeKind }),
+        ...(replacesLessonId !== undefined && { replacesLessonId }),
+      } satisfies PatchLessonRequest,
+    });
   }
 
-  async function archive() {
-    applyLesson(
-      await writeCall(
-        {
-          method: "PATCH",
-          path,
-          body: { status: "ARCHIVED" } satisfies PatchLessonRequest,
-        },
-        lessonDetailSchema,
-      ),
-    );
+  function archive() {
+    return writeLesson({
+      method: "PATCH",
+      path,
+      body: { status: "ARCHIVED" } satisfies PatchLessonRequest,
+    });
   }
 
   async function deleteDraft() {
