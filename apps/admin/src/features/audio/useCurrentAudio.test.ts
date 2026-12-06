@@ -1,6 +1,7 @@
 // What the Admin knows about current Lesson Audio, at the hook: audio reads are answered in
 // whatever order the test gives them.
 import { act, renderHook } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { expect, test } from "vitest";
 
 import type { Call } from "../../shared/lib/backend";
@@ -65,6 +66,34 @@ test("nothing is read until a Language is selected", () => {
   expect(pending.map(({ request }) => request.path)).toEqual([
     "/api/admin/lessons/1/audio/th",
   ]);
+});
+
+test("another Language or a completed upload never shows the last read", async () => {
+  const { pending, call } = fakeCall();
+  // The Language and audio of each committed render: what the page would show.
+  const shown: [LanguageCode, unknown][] = [];
+  const { result, rerender } = renderHook(
+    ({ languageCode }) => {
+      const audio = useCurrentAudio(call, 1, languageCode);
+      useLayoutEffect(() => {
+        shown.push([languageCode, audio.read.audio]);
+      });
+      return audio;
+    },
+    { initialProps: { languageCode: "th" as LanguageCode } },
+  );
+  await respond(() => pending[0].answer(withAudio));
+
+  rerender({ languageCode: "da" });
+  expect(shown.filter(([code, audio]) => code === "da" && audio)).toEqual([]);
+
+  await respond(() => pending[1].answer(noAudio));
+  const beforeUpload = shown.length;
+  act(() => result.current.uploaded("da"));
+  expect(shown.slice(beforeUpload).map(([, audio]) => audio)).not.toContain(
+    null,
+  );
+  expect(result.current.read.loading).toBe(true);
 });
 
 test("audio once seen is never forgotten", async () => {

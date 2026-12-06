@@ -21,6 +21,15 @@ export function useCurrentAudio(
   const [error, setError] = useState<unknown>(null);
   // Bumped after a completed upload, so the selected Language is read afresh.
   const [completedUploads, setCompletedUploads] = useState(0);
+  // Another Language or a completed upload drops the last read in the same render, so it is
+  // never shown, not even for a frame.
+  const readFor = `${languageCode}:${completedUploads}`;
+  const [shownFor, setShownFor] = useState(readFor);
+  if (shownFor !== readFor) {
+    setShownFor(readFor);
+    setAudio(undefined);
+    setError(null);
+  }
   // Counts reads of the selected Language, so only the latest one is shown.
   const reads = useRef(0);
   // Whether each Language has current audio, as far as is known. A ref, so checks that finish
@@ -68,10 +77,7 @@ export function useCurrentAudio(
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reads afresh for another Language or a new upload
-  useEffect(() => {
-    setAudio(undefined);
-    void reload();
-  }, [languageCode, completedUploads]);
+  useEffect(() => void reload(), [languageCode, completedUploads]);
 
   // What is already known, or else a fresh read; undefined when it cannot be told.
   async function audioExists(code: LanguageCode) {
