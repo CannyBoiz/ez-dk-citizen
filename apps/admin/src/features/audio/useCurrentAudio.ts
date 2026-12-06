@@ -13,13 +13,14 @@ import type { LanguageCode } from "../../shared/lib/languages";
 export function useCurrentAudio(
   call: Call,
   lessonId: number,
-  languageCode: LanguageCode,
+  // The selected Language; null while there is none, such as before the Lesson is open.
+  languageCode: LanguageCode | null,
 ) {
   // undefined until the selected Language's first read settles; null when it has no current audio.
   const [audio, setAudio] = useState<AdminLessonAudio | null>();
   const [error, setError] = useState<unknown>(null);
   // Bumped after a completed upload, so the selected Language is read afresh.
-  const [uploads, setUploads] = useState(0);
+  const [completedUploads, setCompletedUploads] = useState(0);
   // Counts reads of the selected Language, so only the latest one is shown.
   const reads = useRef(0);
   // Whether each Language has current audio, as far as is known. A ref, so checks that finish
@@ -55,6 +56,7 @@ export function useCurrentAudio(
   }
 
   async function reload() {
+    if (languageCode === null) return;
     const latest = ++reads.current;
     setError(null);
     try {
@@ -69,7 +71,7 @@ export function useCurrentAudio(
   useEffect(() => {
     setAudio(undefined);
     void reload();
-  }, [languageCode, uploads]);
+  }, [languageCode, completedUploads]);
 
   // What is already known, or else a fresh read; undefined when it cannot be told.
   async function audioExists(code: LanguageCode) {
@@ -93,11 +95,11 @@ export function useCurrentAudio(
   function uploaded(code: LanguageCode) {
     learn(code, true);
     setNarrationWarnings((current) => ({ ...current, [code]: undefined }));
-    setUploads((count) => count + 1);
+    setCompletedUploads((count) => count + 1);
   }
 
   return {
-    // The selected Language's read, as the audio panel shows it.
+    // The selected Language's read.
     read: {
       audio,
       loading: audio === undefined && error === null,

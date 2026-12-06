@@ -97,6 +97,31 @@ test.each(["DRAFT", "PUBLISHED", "ARCHIVED"] as const)(
   },
 );
 
+test("the audio panel reads only once the Lesson is open, so Retry after an outage shows the audio", async () => {
+  let outage = true;
+  const backend = fakeBackend([lessonDetail(1, { lessonTexts: [thaiText] })], {
+    audio: { "1:th": storedAudio() },
+    override: (request) =>
+      outage &&
+      (request.path === "/api/admin/lessons/1" ||
+        request.path.includes("/audio/"))
+        ? storageOutage("req-503-lesson")
+        : undefined,
+  });
+  render(<App network={backend.network} clipboard={noClipboard} />);
+  await connect(validToken);
+  fireEvent.click(
+    await screen.findByRole("button", { name: /^Open Chapter 1\b/ }),
+  );
+  const retry = await screen.findByRole("button", { name: "Retry" });
+  expect(audioRequests(backend)).toEqual([]);
+
+  outage = false;
+  fireEvent.click(retry);
+  await screen.findByLabelText("Current audio player");
+  expect(audioRequests(backend)).toEqual(["/api/admin/lessons/1/audio/th"]);
+});
+
 test("an audio load error stays in the audio panel, keeps unsaved edits, and Reload audio recovers", async () => {
   let outage = true;
   const backend = fakeBackend([lessonDetail(1, { lessonTexts: [thaiText] })], {

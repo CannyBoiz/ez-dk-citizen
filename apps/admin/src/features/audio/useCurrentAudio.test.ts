@@ -4,6 +4,7 @@ import { act, renderHook } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import type { Call } from "../../shared/lib/backend";
+import type { LanguageCode } from "../../shared/lib/languages";
 import type { BackendRequest } from "../../shared/lib/network";
 import { storedAudio } from "../../shared/test/support";
 import { useCurrentAudio } from "./useCurrentAudio";
@@ -32,8 +33,7 @@ async function respond(settle: () => void) {
   });
 }
 
-// Lesson 1 open on its Thai tab, whose first read is left pending.
-function openAudio() {
+function fakeCall() {
   const pending: Pending[] = [];
   const call: Call = (request, schema) =>
     new Promise((resolve, reject) =>
@@ -43,9 +43,29 @@ function openAudio() {
         fail: reject,
       }),
     );
+  return { pending, call };
+}
+
+// Lesson 1 open on its Thai tab, whose first read is left pending.
+function openAudio() {
+  const { pending, call } = fakeCall();
   const { result } = renderHook(() => useCurrentAudio(call, 1, "th"));
   return { pending, audio: result };
 }
+
+test("nothing is read until a Language is selected", () => {
+  const { pending, call } = fakeCall();
+  const { rerender } = renderHook(
+    ({ languageCode }) => useCurrentAudio(call, 1, languageCode),
+    { initialProps: { languageCode: null as LanguageCode | null } },
+  );
+  expect(pending).toHaveLength(0);
+
+  rerender({ languageCode: "th" });
+  expect(pending.map(({ request }) => request.path)).toEqual([
+    "/api/admin/lessons/1/audio/th",
+  ]);
+});
 
 test("audio once seen is never forgotten", async () => {
   const { pending, audio } = openAudio();
@@ -81,7 +101,7 @@ test("a read answered after a completed upload cannot hide the new audio", async
   act(() => audio.current.uploaded("th"));
   await respond(() => pending[0].answer(noAudio));
 
-  // The panel waits for the read that followed the upload.
+  // Only the read that followed the upload is shown.
   expect(audio.current.read.loading).toBe(true);
   act(() => audio.current.textSaved("th"));
   await respond(() => {});

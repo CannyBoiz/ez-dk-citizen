@@ -82,7 +82,12 @@ export function LessonView({
   // the unsaved forms: this page locks on it, and App warns on it.
   const [upload, setUpload] = useState<UploadStatus>("idle");
   const uploading = upload === "active";
-  const currentAudio = useCurrentAudio(call, lessonId, languageCode);
+  // Nothing is read until the Lesson is open, when the audio panel first shows.
+  const currentAudio = useCurrentAudio(
+    call,
+    lessonId,
+    lesson === null ? null : languageCode,
+  );
   const tabsId = useId();
 
   const unsaved = [

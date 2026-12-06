@@ -22,9 +22,10 @@ export function CurrentAudio({
   error: unknown;
   reload: () => void;
 }) {
-  // The Playback URL that failed to play. Every read signs a fresh one, which clears the alert.
-  const [failedUrl, setFailedUrl] = useState<string>();
-  const playbackFailed = audio != null && audio.playbackUrl === failedUrl;
+  // The audio that failed to play. Every read answers with new audio, which clears the alert;
+  // so does Reload audio, even when its read fails.
+  const [failed, setFailed] = useState<AdminLessonAudio>();
+  const playbackFailed = audio != null && audio === failed;
 
   return (
     <section className="card" aria-label="Current audio">
@@ -44,7 +45,7 @@ export function CurrentAudio({
             preload="none"
             src={audio.playbackUrl}
             aria-label="Current audio player"
-            onError={() => setFailedUrl(audio.playbackUrl)}
+            onError={() => setFailed(audio)}
           />
         </>
       )}
@@ -58,7 +59,7 @@ export function CurrentAudio({
       <button
         type="button"
         onClick={() => {
-          setFailedUrl(undefined);
+          setFailed(undefined);
           reload();
         }}
       >
