@@ -20,7 +20,8 @@
     "test:roles-anywhere": "node --env-file-if-exists=.env scripts/test-roles-anywhere-container.mjs",
     "test:live-s3": "node --env-file-if-exists=.env scripts/test-live-s3-browser.mjs --preflight && pnpm typecheck && pnpm test && pnpm test:dev && pnpm test:integration && pnpm test:e2e && pnpm build && node --env-file-if-exists=.env scripts/test-live-s3-browser.mjs",
     "narrate": "node --env-file-if-exists=.env scripts/narrate.mjs",
-    "lint": "biome check",
+    "lint": "biome check && pnpm lint:invisible",
+    "lint:invisible": "if git grep --untracked -nP '[\\x{FEFF}\\x{200B}-\\x{200D}\\x{2060}]' -- '*.ts' '*.tsx' '*.mjs' '*.js' '*.json'; then echo 'Write these invisible characters as escapes, such as \\uFEFF.'; exit 1; fi",
     "lint:fix": "biome check --write"
   },
   "devDependencies": {
