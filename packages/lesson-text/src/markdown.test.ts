@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { narrationScript, noteLabels, parse, splitTitle } from "./markdown.ts";
+import { languages, narrationScript, parse, splitTitle } from "./markdown.ts";
 
 const text = (value: string) => ({ type: "text", value }) as const;
 const paragraph = (value: string) =>
@@ -9,7 +9,10 @@ const paragraph = (value: string) =>
 
 test("bullet and numbered lists keep their nesting, and a numbered list keeps its first number", () => {
   assert.deepEqual(
-    parse("- Pas\n  1. Gyldigt\n  2. Underskrevet\n- Gebyr\n\n3. Tre\n4. Fire"),
+    parse(
+      "- Pas\n  1. Gyldigt\n  2. Underskrevet\n- Gebyr\n\n3. Tre\n4. Fire",
+      "da",
+    ),
     [
       {
         type: "bulletList",
@@ -38,6 +41,7 @@ test("a task item's checkbox is dropped, so a checklist is a plain list", () => 
   assert.deepEqual(
     parse(
       "- [ ] Pas\n- [x] Gebyr\n- [X] Foto\n  - [ ] Farve\n1. [ ] Ansøg\n- [ ]",
+      "da",
     ),
     [
       {
@@ -59,7 +63,10 @@ test("a task item's checkbox is dropped, so a checklist is a plain list", () => 
 
 test("bold, italic and strikethrough hold their text, and nest", () => {
   assert.deepEqual(
-    parse("**Fed** og *kursiv* og _også_ og ~~streget~~\n__fed *og kursiv*__"),
+    parse(
+      "**Fed** og *kursiv* og _også_ og ~~streget~~\n__fed *og kursiv*__",
+      "da",
+    ),
     [
       {
         type: "paragraph",
@@ -86,7 +93,7 @@ test("bold, italic and strikethrough hold their text, and nest", () => {
 });
 
 test("---, like *** and ___, is a divider", () => {
-  assert.deepEqual(parse("Før\n\n---\n\nMidt\n\n***\n___\nEfter"), [
+  assert.deepEqual(parse("Før\n\n---\n\nMidt\n\n***\n___\nEfter", "da"), [
     paragraph("Før"),
     { type: "divider" },
     paragraph("Midt"),
@@ -97,24 +104,27 @@ test("---, like *** and ___, is a divider", () => {
 });
 
 test("--- straight under a line makes that line a section heading, as in standard Markdown", () => {
-  assert.deepEqual(parse("Rettigheder\n---\nDu har ret til at stemme."), [
+  assert.deepEqual(parse("Rettigheder\n---\nDu har ret til at stemme.", "da"), [
     { type: "heading", level: 2, children: [text("Rettigheder")] },
     paragraph("Du har ret til at stemme."),
   ]);
 });
 
 test("headings come out at level 2 or 3: # and ## are 2, ### and deeper are 3", () => {
-  assert.deepEqual(parse("# One\n## Two\n### Three\n#### Four\n###### Six"), [
-    { type: "heading", level: 2, children: [text("One")] },
-    { type: "heading", level: 2, children: [text("Two")] },
-    { type: "heading", level: 3, children: [text("Three")] },
-    { type: "heading", level: 3, children: [text("Four")] },
-    { type: "heading", level: 3, children: [text("Six")] },
-  ]);
+  assert.deepEqual(
+    parse("# One\n## Two\n### Three\n#### Four\n###### Six", "da"),
+    [
+      { type: "heading", level: 2, children: [text("One")] },
+      { type: "heading", level: 2, children: [text("Two")] },
+      { type: "heading", level: 3, children: [text("Three")] },
+      { type: "heading", level: 3, children: [text("Four")] },
+      { type: "heading", level: 3, children: [text("Six")] },
+    ],
+  );
 });
 
 test("a blank line separates paragraphs, and a single newline is a line break", () => {
-  assert.deepEqual(parse("ข้อแรก\nบรรทัดที่สอง\n\nข้อสอง"), [
+  assert.deepEqual(parse("ข้อแรก\nบรรทัดที่สอง\n\nข้อสอง", "th"), [
     {
       type: "paragraph",
       children: [text("ข้อแรก"), { type: "break" }, text("บรรทัดที่สอง")],
@@ -133,26 +143,48 @@ test("each GitHub alert kind is a note of that kind, holding the blocks after it
         "> [!WARNING]\n> For sent.",
         "> [!caution]\n> Gebyr.",
       ].join("\n\n"),
+      "da",
     ),
     [
-      { type: "note", kind: "note", children: [paragraph("Medbring pas.")] },
+      {
+        type: "note",
+        kind: "note",
+        label: "Bemærk",
+        children: [paragraph("Medbring pas.")],
+      },
       {
         type: "note",
         kind: "tip",
+        label: "Tip",
         children: [
           paragraph("Læs højt."),
           { type: "bulletList", items: [[paragraph("Hver dag")]] },
         ],
       },
-      { type: "note", kind: "important", children: [paragraph("Mød op.")] },
-      { type: "note", kind: "warning", children: [paragraph("For sent.")] },
-      { type: "note", kind: "caution", children: [paragraph("Gebyr.")] },
+      {
+        type: "note",
+        kind: "important",
+        label: "Vigtigt",
+        children: [paragraph("Mød op.")],
+      },
+      {
+        type: "note",
+        kind: "warning",
+        label: "Advarsel",
+        children: [paragraph("For sent.")],
+      },
+      {
+        type: "note",
+        kind: "caution",
+        label: "Forsigtig",
+        children: [paragraph("Gebyr.")],
+      },
     ],
   );
 });
 
 test("a plain quote is an unlabelled note, and nests", () => {
-  assert.deepEqual(parse("> Citat\n>\n> > Indre"), [
+  assert.deepEqual(parse("> Citat\n>\n> > Indre", "da"), [
     {
       type: "note",
       children: [
@@ -168,16 +200,19 @@ test("text after the marker on its line starts the note", () => {
   assert.deepEqual(
     parse(
       "> [!TIP] Læs højt hver dag.\n\n> [!tip] Husk dit pas\n> Tag det med.\n\n> [!NOTE] **Fed**",
+      "da",
     ),
     [
       {
         type: "note",
         kind: "tip",
+        label: "Tip",
         children: [paragraph("Læs højt hver dag.")],
       },
       {
         type: "note",
         kind: "tip",
+        label: "Tip",
         children: [
           {
             type: "paragraph",
@@ -192,6 +227,7 @@ test("text after the marker on its line starts the note", () => {
       {
         type: "note",
         kind: "note",
+        label: "Bemærk",
         children: [
           {
             type: "paragraph",
@@ -205,19 +241,22 @@ test("text after the marker on its line starts the note", () => {
 
 // The marker stays visible, so the preview shows the mistake; escaping it is how to write it as text.
 test("a note of an unknown kind, with nothing after its marker, or with its marker escaped, is unlabelled and keeps its marker", () => {
-  assert.deepEqual(parse("> [!EXAM]\n> Husk\n\n> [!WARNING]\n\n> \\[!NOTE]"), [
-    {
-      type: "note",
-      children: [
-        {
-          type: "paragraph",
-          children: [text("[!EXAM]"), { type: "break" }, text("Husk")],
-        },
-      ],
-    },
-    { type: "note", children: [paragraph("[!WARNING]")] },
-    { type: "note", children: [paragraph("[!NOTE]")] },
-  ]);
+  assert.deepEqual(
+    parse("> [!EXAM]\n> Husk\n\n> [!WARNING]\n\n> \\[!NOTE]", "da"),
+    [
+      {
+        type: "note",
+        children: [
+          {
+            type: "paragraph",
+            children: [text("[!EXAM]"), { type: "break" }, text("Husk")],
+          },
+        ],
+      },
+      { type: "note", children: [paragraph("[!WARNING]")] },
+      { type: "note", children: [paragraph("[!NOTE]")] },
+    ],
+  );
 });
 
 test("links show their text, images their alt text, and code its text, never markup or a URL", () => {
@@ -229,7 +268,7 @@ test("links show their text, images their alt text, and code its text, never mar
     "| a | b |\n| - | - |\n| 1 | 2<br>3 |",
   ].join("\n\n");
 
-  assert.deepEqual(parse(content), [
+  assert.deepEqual(parse(content, "da"), [
     {
       type: "paragraph",
       children: [text("See a link with code alt text")],
@@ -257,6 +296,7 @@ test("a footnote reference reads as its number in brackets, and its definition a
   assert.deepEqual(
     parse(
       "Bo her i 9 år[^1] og tal dansk[^sprog].\n\n[^sprog]: Prøve i dansk 3.\n[^1]: Indfødsretsloven.\n\nSe igen[^1].",
+      "da",
     ),
     [
       paragraph("Bo her i 9 år[1] og tal dansk[2]."),
@@ -288,6 +328,7 @@ test("raw HTML's tags, comments, scripts and styles are dropped as markup, keepi
         "End",
         "<SCRIPT>\nuafsluttet",
       ].join("\n\n"),
+      "da",
     ),
     [
       {
@@ -307,7 +348,7 @@ test("raw HTML's tags, comments, scripts and styles are dropped as markup, keepi
 });
 
 test("an empty heading or table cell leaves no block behind", () => {
-  assert.deepEqual(parse("#\n\n| a |  |\n| - | - |"), [
+  assert.deepEqual(parse("#\n\n| a |  |\n| - | - |", "da"), [
     { type: "paragraph", children: [text("a")] },
   ]);
 });
@@ -337,29 +378,22 @@ test("the narration script of plain text is that text", () => {
   assert.equal(narrationScript(content, "th"), content);
 });
 
-test("each note kind has its label in da, en and th", () => {
-  assert.deepEqual(noteLabels, {
-    da: {
-      note: "Bemærk",
-      tip: "Tip",
-      important: "Vigtigt",
-      warning: "Advarsel",
-      caution: "Forsigtig",
-    },
-    en: {
-      note: "Note",
-      tip: "Tip",
-      important: "Important",
-      warning: "Warning",
-      caution: "Caution",
-    },
-    th: {
-      note: "หมายเหตุ",
-      tip: "เคล็ดลับ",
-      important: "สำคัญ",
-      warning: "คำเตือน",
-      caution: "ข้อควรระวัง",
-    },
+test("each note kind is labelled in the Language the content is parsed for", () => {
+  const alerts = ["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"]
+    .map((kind) => `> [!${kind}]\n> x`)
+    .join("\n\n");
+  const labels = Object.fromEntries(
+    languages.map((language) => [
+      language,
+      parse(alerts, language).map(
+        (block) => block.type === "note" && block.label,
+      ),
+    ]),
+  );
+  assert.deepEqual(labels, {
+    da: ["Bemærk", "Tip", "Vigtigt", "Advarsel", "Forsigtig"],
+    en: ["Note", "Tip", "Important", "Warning", "Caution"],
+    th: ["หมายเหตุ", "เคล็ดลับ", "สำคัญ", "คำเตือน", "ข้อควรระวัง"],
   });
 });
 
@@ -383,9 +417,26 @@ test("a .md file's leading # heading is its Title, and the blank lines after it 
   });
 });
 
+// However the file was decoded, a byte order mark would otherwise hide the heading's #.
+test("a .md file's byte order mark is dropped, so its leading # heading is still its Title", () => {
+  assert.deepEqual(
+    splitTitle("\uFEFF# Grundloven\n\nDanmark har en grundlov.\n"),
+    {
+      title: "Grundloven",
+      content: "Danmark har en grundlov.\n",
+    },
+  );
+});
+
 test("a .md file without a leading # heading has no Title, and all of it is its content", () => {
   assert.deepEqual(splitTitle("\nDanmark har en grundlov.\n\n# Senere\n"), {
     content: "\nDanmark har en grundlov.\n\n# Senere\n",
+  });
+});
+
+test("a .md file whose leading # heading has no text has no Title", () => {
+  assert.deepEqual(splitTitle("#\nDanmark har en grundlov."), {
+    content: "#\nDanmark har en grundlov.",
   });
 });
 

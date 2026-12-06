@@ -7,8 +7,8 @@ import path from "node:path";
 // shortcut: imports the package's source, which Node runs as it is, so the script needs no build
 // first; import @ez-dk-citizen/lesson-text once a second script needs the package.
 import {
+  languages,
   narrationScript,
-  noteLabels,
   splitTitle,
 } from "../packages/lesson-text/src/markdown.ts";
 
@@ -28,8 +28,7 @@ export async function main(
     error = console.error,
   } = {},
 ) {
-  // noteLabels has one entry per Language. A missing argument is refused here too.
-  const languages = Object.keys(noteLabels);
+  // A missing argument is refused here too.
   if (!languages.includes(language)) {
     error(
       `Usage: pnpm narrate <file.md> <language>, where the Language is one of ${languages.join(", ")}.`,
@@ -43,11 +42,7 @@ export async function main(
     );
     return 1;
   }
-  // Decoded as Load .md file's Blob.text() decodes it, which drops a byte order mark, so both strip
-  // the same Title.
-  const { content } = splitTitle(
-    new TextDecoder().decode(await readFile(file)),
-  );
+  const { content } = splitTitle(await readFile(file, "utf8"));
   const script = narrationScript(content, language);
   // UTF-16 units, which count a character outside the BMP twice, so the count never falls short.
   if (script.length > maxCharacters) {
