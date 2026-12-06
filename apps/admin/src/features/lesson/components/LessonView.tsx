@@ -1,13 +1,9 @@
 // The Lesson editor: the Draft's chapter and per-Language Lesson Text tabs, where each tab's
 // Save sends the chapter with that Language's Lesson Text, and per-Source Lesson Source
 // references saved separately, with their unsaved edits reported up for the navigation
-// guards; the selected Language's audio; and publication.
-import {
-  adminLessonAudioResponseSchema,
-  type LessonDetail,
-  lessonDetailSchema,
-  type PatchLessonRequest,
-} from "@ez-dk-citizen/api-contracts";
+// guards; the selected Language's audio; and publication. The Lesson, its forms' values, and
+// every Lesson command live in useLessonEditor; this page holds what it only displays.
+import { adminLessonAudioResponseSchema } from "@ez-dk-citizen/api-contracts";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { ConfirmButton } from "../../../shared/components/ConfirmButton";
@@ -25,18 +21,12 @@ import {
   type LanguageCode,
   languageCodes,
 } from "../../../shared/lib/languages";
-import type { BackendRequest, Network } from "../../../shared/lib/network";
-import { useAction } from "../../../shared/lib/useAction";
+import type { Network } from "../../../shared/lib/network";
 import { AudioUpload, CurrentAudio, type UploadStatus } from "../../audio";
 import { SourceFinder, SourceLabel } from "../../source";
+import { type Form, sourceForm, useLessonEditor } from "../useLessonEditor";
 import { hasLessonText } from "../utils/lessonTexts";
-import {
-  noReferences,
-  referenceFields,
-  toReferenceRequest,
-  toReferenceValues,
-  validateReferences,
-} from "../utils/references";
+import { referenceFields, validateReferences } from "../utils/references";
 import { statusLabels } from "../utils/statusLabels";
 import { lessonLabel } from "../utils/versions";
 import { LessonTextPreview } from "./LessonTextPreview";
@@ -44,9 +34,6 @@ import { LoadMarkdownFile } from "./LoadMarkdownFile";
 import { NewVersion } from "./NewVersion";
 import { Publication } from "./Publication";
 
-// Each Lesson Source's reference form is keyed by its Source ID.
-type Form = "chapter" | LanguageCode | `source:${number}`;
-const sourceForm = (sourceId: number): Form => `source:${sourceId}`;
 const chapterField: Field = {
   name: "chapter",
   label: "Chapter",
@@ -78,16 +65,13 @@ export function LessonView({
   // What leaving this editor would discard, as the navigation guards word it; null for nothing.
   discards: string | null;
 }) {
-  const [lesson, setLesson] = useState<LessonDetail | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  // Unsaved edits per form; a form without an entry shows what the backend holds.
-  const [edits, setEdits] = useState<Partial<Record<Form, Values>>>({});
+  const editor = useLessonEditor(call, lessonId);
+  const { lesson, isDirty } = editor;
   const [languageCode, setLanguageCode] = useState<LanguageCode>("th");
   // The chapter's messages from the last tab Save, shown on the chapter field above the tabs.
   const [chapterErrors, setChapterErrors] = useState<FieldErrors>({});
   // The Source finder's unsaved forms, its Edit forms and New Source, count towards unsaved edits too.
   const [finderUnsaved, setFinderUnsaved] = useState<string[]>([]);
-  const detaching = useAction<number>();
   // The upload's status, reported up for the navigation guards. While it is active (Uploading
   // or Finalizing), its Lesson and Language stay locked. Held here as well as in App, like
   // the unsaved forms: this page locks on it, and App warns on it.
@@ -98,38 +82,11 @@ export function LessonView({
   // Whether each Language has current audio, as far as this page knows; drives the narration
   // warning. A ref, so checks that finish late read what is known by then.
   const hasAudio = useRef<Partial<Record<LanguageCode, boolean>>>({});
-  // Lesson changes in flight. Each answers with the whole Lesson, ordered by applyLesson; a detach
-  // answers with nothing to order, so it never overlaps them: Detach waits for these, and they
-  // wait for a detach.
-  const [writes, setWrites] = useState(0);
   // Per Language, shown after saving a Lesson Text whose Language has, or may have, current audio.
   const [narrationWarnings, setNarrationWarnings] = useState<
     Partial<Record<LanguageCode, { audioKnown: boolean }>>
   >({});
   const tabsId = useId();
-
-  // Responses can arrive out of order, and the backend moves updatedAt forward on every change,
-  // so a Lesson older than the one shown (say, a save answered after Archive) never replaces it.
-  function applyLesson(next: LessonDetail) {
-    setLesson((current) =>
-      current && Date.parse(next.updatedAt) < Date.parse(current.updatedAt)
-        ? current
-        : next,
-    );
-  }
-
-  // `call` for a Lesson change, counted in `writes`.
-  async function writeCall<T>(
-    request: Omit<BackendRequest, "token">,
-    schema: { parse(value: unknown): T },
-  ) {
-    setWrites((count) => count + 1);
-    try {
-      return await call(request, schema);
-    } finally {
-      setWrites((count) => count - 1);
-    }
-  }
 
   // Audio once seen is never forgotten, because the Admin cannot delete audio; a failed read
   // (undefined) only turns a remembered "no audio" into unknown.
@@ -137,50 +94,6 @@ export function LessonView({
     hasAudio.current[code] = hasAudio.current[code] || exists;
   }
 
-  async function load() {
-    setError(null);
-    try {
-      applyLesson(
-        await call(
-          { method: "GET", path: `/api/admin/lessons/${lessonId}` },
-          lessonDetailSchema,
-        ),
-      );
-    } catch (caught) {
-      setError(caught);
-    }
-  }
-
-  // Loads once on mount: Lessons open only from the catalogue, so each mounts afresh.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: mount only
-  useEffect(() => void load(), []);
-
-  const saved: Partial<Record<Form, Values>> = lesson
-    ? {
-        chapter: { chapter: String(lesson.chapter) },
-        ...Object.fromEntries(
-          languageCodes.map((code) => {
-            const text = lesson.lessonTexts.find(
-              (candidate) => candidate.languageCode === code,
-            );
-            return [
-              code,
-              { title: text?.title ?? "", content: text?.content ?? "" },
-            ];
-          }),
-        ),
-        ...Object.fromEntries(
-          lesson.lessonSources.map((source) => [
-            sourceForm(source.id),
-            toReferenceValues(source),
-          ]),
-        ),
-      }
-    : {};
-  const isDirty = (form: Form) =>
-    Object.entries(edits[form] ?? {}).some(
-      ([field, value]) => value !== saved[form]?.[field],
-    );
   const unsaved = [
     isDirty("chapter") && "Chapter",
     ...languageCodes.map((code) => isDirty(code) && `Lesson Text (${code})`),
@@ -208,103 +121,47 @@ export function LessonView({
   if (lesson === null)
     return (
       <section className="lesson">
-        {error !== null && <ErrorMessage error={error} onRetry={load} />}
-        {error === null && <p>Loading Lesson…</p>}
+        {editor.error !== null && (
+          <ErrorMessage error={editor.error} onRetry={editor.load} />
+        )}
+        {editor.error === null && <p>Loading Lesson…</p>}
       </section>
     );
 
   const readOnly = lesson.status !== "DRAFT";
-  const detachingNow = detaching.pending !== null;
+  const detachingNow = editor.detaching !== null;
   const formProps = (form: Form) => ({
-    value: edits[form] ?? saved[form] ?? {},
-    onChange: (value: Values) =>
-      setEdits((current) => ({ ...current, [form]: value })),
+    value: editor.value(form),
+    onChange: (value: Values) => editor.edit(form, value),
     readOnly: readOnly || detachingNow,
   });
   const formState = (form: Form, exists: boolean) =>
     isDirty(form) ? "Unsaved" : exists ? "Saved" : "Missing";
 
-  // Saves the submitted edits of one or more forms in one request.
-  async function save(
-    submitted: Partial<Record<Form, Values>>,
-    request: Omit<BackendRequest, "token">,
-  ) {
-    applyLesson(await writeCall(request, lessonDetailSchema));
-    // Edits made while the save was in flight stay unsaved.
-    setEdits((current) =>
-      Object.fromEntries(
-        Object.entries(current).filter(
-          ([form, edit]) => edit !== submitted[form as Form],
-        ),
-      ),
-    );
-  }
-
-  const chapterEdit = isDirty("chapter") ? edits.chapter : undefined;
-  const isBlank = (text: Values) =>
-    !text.title?.trim() && !text.content?.trim();
-
-  // One Lesson command: the dirty chapter, if any, with this Language's Lesson Text, if dirty
-  // and not entirely blank. Either both are saved or neither.
+  // The chapter's backend message goes on its own field; a saved Lesson Text starts the check
+  // behind the narration warning.
   async function saveTab(code: LanguageCode, submitted: Values) {
-    const { title = "", content = "" } = submitted;
-    const text =
-      isDirty(code) && !isBlank(submitted)
-        ? { languageCode: code, title, content }
-        : undefined;
-    if (!chapterEdit && !text) return;
-    try {
-      await save(
-        { chapter: chapterEdit, [code]: text && submitted },
-        {
-          method: "PATCH",
-          path: `/api/admin/lessons/${lesson!.id}`,
-          body: {
-            ...(chapterEdit && { chapter: Number(chapterEdit.chapter) }),
-            ...(text && { text }),
-          } satisfies PatchLessonRequest,
-        },
-      );
-    } catch (caught) {
-      const message =
-        caught instanceof BackendError
-          ? caught.errors?.find((entry) => entry.path[0] === "chapter")?.message
-          : undefined;
-      setChapterErrors(message ? { chapter: message } : {});
-      throw caught;
-    }
-    if (!text) return;
+    const savedText = await editor
+      .saveTab(code, submitted)
+      .catch((caught: unknown) => {
+        const message =
+          caught instanceof BackendError
+            ? caught.errors?.find((entry) => entry.path[0] === "chapter")
+                ?.message
+            : undefined;
+        setChapterErrors(message ? { chapter: message } : {});
+        throw caught;
+      });
+    if (!savedText) return;
     // The audio stays current; the admin decides whether to replace it. The check runs after
     // the save settles, so it never holds the form.
-    void currentAudioExists(code).then((exists) =>
+    void currentAudioExists(savedText).then((exists) =>
       setNarrationWarnings((current) => ({
         ...current,
-        [code]: exists === false ? undefined : { audioKnown: exists === true },
+        [savedText]:
+          exists === false ? undefined : { audioKnown: exists === true },
       })),
     );
-  }
-
-  function detach(sourceId: number) {
-    const form = sourceForm(sourceId);
-    void detaching.run(sourceId, async () => {
-      await call(
-        {
-          method: "DELETE",
-          path: `/api/admin/lessons/${lesson!.id}/sources/${sourceId}`,
-        },
-        { parse: () => undefined },
-      );
-      setEdits(({ [form]: _, ...rest }) => rest);
-      setLesson(
-        (current) =>
-          current && {
-            ...current,
-            lessonSources: current.lessonSources.filter(
-              (source) => source.id !== sourceId,
-            ),
-          },
-      );
-    });
   }
 
   // What the audio panel already read, or else a fresh read; undefined when it cannot be told.
@@ -314,7 +171,7 @@ export function LessonView({
         const { audio } = await call(
           {
             method: "GET",
-            path: `/api/admin/lessons/${lesson!.id}/audio/${code}`,
+            path: `/api/admin/lessons/${lessonId}/audio/${code}`,
           },
           adminLessonAudioResponseSchema,
         );
@@ -324,13 +181,8 @@ export function LessonView({
     return hasAudio.current[code];
   }
 
-  // A Language with no Lesson Text and blank fields has no text to send, so its tab may save
-  // the chapter alone. A cleared Lesson Text is still checked, as it cannot be saved blank.
   const textFields = (code: LanguageCode): Field[] => {
-    const optional =
-      chapterEdit !== undefined &&
-      !hasLessonText(lesson, code) &&
-      isBlank(formProps(code).value);
+    const optional = editor.textOptional(code);
     return [
       { name: "title", label: "Title", kind: "text", optional },
       { name: "content", label: "Content", kind: "textarea", optional },
@@ -348,7 +200,9 @@ export function LessonView({
 
   return (
     <section className="lesson">
-      {error !== null && <ErrorMessage error={error} onRetry={load} />}
+      {editor.error !== null && (
+        <ErrorMessage error={editor.error} onRetry={editor.load} />
+      )}
       <h2>{lessonLabel(lesson)}</h2>
       <p>
         <span className="badge" data-status={lesson.status}>
@@ -407,7 +261,8 @@ export function LessonView({
             validate={() => {
               // The chapter is checked with the tab's fields and shown on its own field.
               const problem =
-                chapterEdit && fieldProblem(chapterField, chapterEdit.chapter);
+                isDirty("chapter") &&
+                fieldProblem(chapterField, editor.value("chapter").chapter);
               const problems: FieldErrors = problem ? { chapter: problem } : {};
               setChapterErrors(problems);
               return problems;
@@ -478,33 +333,26 @@ export function LessonView({
                 validate={validateReferences}
                 status={formState(form, true)}
                 onSave={(submitted) =>
-                  save(
-                    { [form]: submitted },
-                    {
-                      method: "PUT",
-                      path: `/api/admin/lessons/${lesson.id}/sources/${source.id}`,
-                      body: toReferenceRequest(submitted),
-                    },
-                  )
+                  editor.saveReferences(source.id, submitted)
                 }
                 {...formProps(form)}
               />
               <ConfirmButton
                 className="danger"
                 aria-label={`Detach ${source.url}`}
-                disabled={readOnly || detachingNow || writes > 0}
+                disabled={readOnly || detachingNow || editor.writing}
                 message={
                   isDirty(form)
                     ? "Detach this Source and discard its unsaved references?"
                     : null
                 }
                 confirmLabel="Detach"
-                onConfirm={() => detach(source.id)}
+                onConfirm={() => editor.detach(source.id)}
               >
                 Detach
               </ConfirmButton>
-              {detaching.failure?.key === source.id && (
-                <ErrorMessage error={detaching.failure.error} />
+              {editor.detachFailure?.key === source.id && (
+                <ErrorMessage error={editor.detachFailure.error} />
               )}
             </li>
           );
@@ -513,46 +361,22 @@ export function LessonView({
       <SourceFinder
         call={call}
         onUnsavedChange={setFinderUnsaved}
-        // A correction leaves the Lesson's updatedAt alone, so it bypasses applyLesson.
-        // ponytail: a Lesson write answered with the old URL after this can still overwrite it
-        // until reload; order by a Source version if that ever matters.
-        onSourceUpdate={(corrected) =>
-          setLesson(
-            (current) =>
-              current && {
-                ...current,
-                lessonSources: current.lessonSources.map((cited) =>
-                  cited.id === corrected.id
-                    ? { ...cited, ...corrected }
-                    : cited,
-                ),
-              },
-          )
-        }
+        onSourceUpdate={editor.correctSource}
         readOnly={readOnly}
         attach={{
           attachedIds: lesson.lessonSources.map((source) => source.id),
           busy: detachingNow,
-          onAttach: async (sourceId) => {
-            const attached = await writeCall(
-              {
-                method: "PUT",
-                path: `/api/admin/lessons/${lesson.id}/sources/${sourceId}`,
-                body: noReferences,
-              },
-              lessonDetailSchema,
-            );
-            applyLesson(attached);
-          },
+          onAttach: editor.attach,
         }}
       />
       <Publication
         call={call}
-        writeCall={writeCall}
         lesson={lesson}
         dirty={dirty}
         busy={uploading || detachingNow}
-        onChange={applyLesson}
+        publish={editor.publish}
+        archive={editor.archive}
+        deleteDraft={editor.deleteDraft}
         onDelete={onDelete}
       />
     </section>
