@@ -5,9 +5,7 @@ import {
   type Block,
   type Inline,
   type Language,
-  type NoteKind,
   narrationScript,
-  noteLabels,
   parse,
 } from "@ez-dk-citizen/lesson-text";
 import { useId, useState } from "react";
@@ -66,7 +64,7 @@ export function LessonTextPreview({
       )}
       {/* Headings sit below the page's "Lesson Texts" heading: the Title, then sections and subsections. */}
       {title.trim() && <h4>{title}</h4>}
-      <Blocks blocks={parse(content)} labels={noteLabels[language]} />
+      <Blocks blocks={parse(content, language)} />
     </section>
   );
 }
@@ -77,20 +75,14 @@ const inlineTags = {
   strikethrough: "del",
 } as const;
 
-function Blocks({
-  blocks,
-  labels,
-}: {
-  blocks: Block[];
-  labels: Record<NoteKind, string>;
-}) {
+function Blocks({ blocks }: { blocks: Block[] }) {
   return blocks.map((block, index) => {
     // biome-ignore-start lint/suspicious/noArrayIndexKey: rebuilt from the text on each change, holding no state
     if (block.type === "divider") return <hr key={index} />;
     if (block.type === "bulletList" || block.type === "numberedList") {
       const items = block.items.map((item, itemIndex) => (
         <li key={itemIndex}>
-          <Blocks blocks={item} labels={labels} />
+          <Blocks blocks={item} />
         </li>
       ));
       return block.type === "bulletList" ? (
@@ -101,8 +93,7 @@ function Blocks({
         </ol>
       );
     }
-    if (block.type === "note")
-      return <Note key={index} note={block} labels={labels} />;
+    if (block.type === "note") return <Note key={index} note={block} />;
     const Element =
       block.type === "paragraph" ? "p" : block.level === 2 ? "h5" : "h6";
     return (
@@ -115,15 +106,9 @@ function Blocks({
 }
 
 // A note is named by its visible label, in the form's Language; a plain quote has none.
-function Note({
-  note,
-  labels,
-}: {
-  note: Extract<Block, { type: "note" }>;
-  labels: Record<NoteKind, string>;
-}) {
+function Note({ note }: { note: Extract<Block, { type: "note" }> }) {
   const labelId = useId();
-  const label = note.kind && labels[note.kind];
+  const { label } = note;
   return (
     <div
       role="note"
@@ -135,7 +120,7 @@ function Note({
           {label}
         </div>
       )}
-      <Blocks blocks={note.children} labels={labels} />
+      <Blocks blocks={note.children} />
     </div>
   );
 }

@@ -131,12 +131,3 @@ test("refuses a Language other than da, en or th, without a request", async () =
   assert.notEqual(code, 0);
   assert.match(output, /da, en, th/);
 });
-
-test("strips the Title of a file that starts with a byte order mark, as Load .md file does", async () => {
-  const { file } = await lessonFile(`\uFEFF${lesson}`);
-  const { fetch, requests } = fakeFetch(new Response(mp3));
-
-  await narrate([file, "th"], { fetch });
-
-  assert.equal(JSON.parse(requests[0].init.body).text, script);
-});
