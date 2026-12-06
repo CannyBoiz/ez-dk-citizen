@@ -50,19 +50,15 @@ export type Block =
   | { type: "bulletList"; items: Block[][] }
   | { type: "numberedList"; start: number; items: Block[][] }
   | { type: "divider" }
-  // A plain quote, or an alert of an unknown kind, is a note without a kind or a label. A labelled
-  // note's label is in the Language the content was parsed for.
-  | { type: "note"; kind?: NoteKind; label?: string; children: Block[] };
+  // A labelled note's label is in the Language the content was parsed for. A plain quote, or an
+  // alert of an unknown kind, is a note with neither a kind nor a label.
+  | { type: "note"; kind: NoteKind; label: string; children: Block[] }
+  | { type: "note"; kind?: undefined; label?: undefined; children: Block[] };
 
 // Raw HTML is parsed as its own tokens so that its tags can be dropped, rather than shown as text.
 const markdown = new MarkdownIt({ html: true }).use(footnote);
 
 export function parse(content: string, language: Language): Block[] {
-  return blocksOf(content, language);
-}
-
-// Without a Language, a note has its kind but no label, which only splitTitle's heading can afford.
-function blocksOf(content: string, language?: Language) {
   return toBlocks(nest(markdown.parse(content, {})), language);
 }
 
@@ -101,13 +97,17 @@ export function splitTitle(fileText: string): {
   // The first non-blank line, and what follows it.
   const [, line = "", rest = ""] =
     /^(?:[ \t]*\n)*(.*)\n?([\s\S]*)$/.exec(text) ?? [];
-  // Only a level-1 heading is the Title; parse reports it as a section.
+  // Only a level-1 heading is the Title, and one with no text is not.
   // shortcut: the heading is parsed alone, so a reference link or footnote in it keeps its
   // brackets; parse it in context if Titles ever carry them.
-  const [heading] = /^ {0,3}#(?!#)/.test(line) ? blocksOf(line) : [];
-  if (heading?.type !== "heading") return { content: text };
+  const [open, inline] = /^ {0,3}#(?!#)/.test(line)
+    ? markdown.parse(line, {})
+    : [];
+  const inlines =
+    open?.type === "heading_open" && inline ? inlinesOf(inline) : [];
+  if (inlines.length === 0) return { content: text };
   return {
-    title: titleText(heading.children),
+    title: titleText(inlines),
     content: rest.replace(/^(?:[ \t]*\n)+/, ""),
   };
 }
@@ -162,7 +162,7 @@ function nest(tokens: Token[]) {
   return root;
 }
 
-function toBlocks(nodes: Node[], language?: Language): Block[] {
+function toBlocks(nodes: Node[], language: Language): Block[] {
   return nodes.flatMap(({ token, children }): Block[] => {
     if (token.type === "fence" || token.type === "code_block")
       return [{ type: "paragraph", children: lines(token.content.trimEnd()) }];
@@ -217,7 +217,7 @@ function toBlocks(nodes: Node[], language?: Language): Block[] {
   });
 }
 
-function toItem(item: Node, language?: Language) {
+function toItem(item: Node, language: Language) {
   // A task item's `[ ]` or `[x]` is dropped, so a pasted checklist reads as a plain list. The
   // tokens are this parse's own, so editing the text in place is safe.
   const [first] = item.children;
@@ -234,7 +234,7 @@ function toItem(item: Node, language?: Language) {
 // Text after the marker on its line, such as an Obsidian title, starts the note. The source is read,
 // not the parsed text, so an escaped `\[!NOTE]` stays a quote. The marker is cut in place, as a task
 // item's checkbox is.
-function toNote(quote: Node[], language?: Language): Block {
+function toNote(quote: Node[], language: Language): Block {
   const [first] = quote;
   const inline =
     first?.token.type === "paragraph_open"
@@ -260,7 +260,7 @@ function toNote(quote: Node[], language?: Language): Block {
   return {
     type: "note",
     kind,
-    ...(language && { label: noteLabels[language][kind] }),
+    label: noteLabels[language][kind],
     children: toBlocks(quote, language),
   };
 }

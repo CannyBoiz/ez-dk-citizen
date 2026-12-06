@@ -42,9 +42,7 @@ export async function main(
     );
     return 1;
   }
-  const { content } = splitTitle(
-    new TextDecoder().decode(await readFile(file)),
-  );
+  const { content } = splitTitle(await readFile(file, "utf8"));
   const script = narrationScript(content, language);
   // UTF-16 units, which count a character outside the BMP twice, so the count never falls short.
   if (script.length > maxCharacters) {

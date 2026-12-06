@@ -434,6 +434,12 @@ test("a .md file without a leading # heading has no Title, and all of it is its 
   });
 });
 
+test("a .md file whose leading # heading has no text has no Title", () => {
+  assert.deepEqual(splitTitle("#\nDanmark har en grundlov."), {
+    content: "#\nDanmark har en grundlov.",
+  });
+});
+
 test("a .md file's blank lines before its leading # heading are skipped", () => {
   assert.deepEqual(splitTitle("\n \t\n\n# Grundloven\nTekst"), {
     title: "Grundloven",
