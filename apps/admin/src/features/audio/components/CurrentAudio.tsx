@@ -1,60 +1,36 @@
-// The current Lesson Audio of one Language, read from the backend with a fresh Playback URL
-// and played straight from storage. Errors stay in this panel. Playback URLs are refreshed
-// only by Reload audio, never in the background.
-import {
-  type AdminLessonAudio,
-  adminLessonAudioResponseSchema,
-} from "@ez-dk-citizen/api-contracts";
-import { useEffect, useState } from "react";
+// The current Lesson Audio of one Language, as useCurrentAudio read it, played straight from
+// storage. Errors stay in this panel. Playback URLs are refreshed only by Reload audio, never
+// in the background.
+import type { AdminLessonAudio } from "@ez-dk-citizen/api-contracts";
+import { useState } from "react";
 
 import { ErrorMessage } from "../../../shared/components/ErrorMessage";
-import type { Call } from "../../../shared/lib/backend";
-import type { AudioTarget } from "../types";
+import type { LanguageCode } from "../../../shared/lib/languages";
 import { formatSize } from "../utils/formatSize";
 
 export function CurrentAudio({
-  call,
-  target: { lessonId, languageCode },
-  onRead,
+  languageCode,
+  audio,
+  loading,
+  error,
+  reload,
 }: {
-  call: Call;
-  target: AudioTarget;
-  // The current audio, null when there is none, or undefined when the read failed.
-  onRead: (audio: AdminLessonAudio | null | undefined) => void;
+  languageCode: LanguageCode;
+  // null when the Language has no current audio; undefined until its first read settles.
+  audio: AdminLessonAudio | null | undefined;
+  loading: boolean;
+  error: unknown;
+  reload: () => void;
 }) {
-  // undefined until the first read settles; null when the Language has no current audio.
-  const [audio, setAudio] = useState<AdminLessonAudio | null>();
-  const [error, setError] = useState<unknown>(null);
-  const [playbackFailed, setPlaybackFailed] = useState(false);
-
-  async function load() {
-    setError(null);
-    setPlaybackFailed(false);
-    try {
-      const { audio: current } = await call(
-        {
-          method: "GET",
-          path: `/api/admin/lessons/${lessonId}/audio/${languageCode}`,
-        },
-        adminLessonAudioResponseSchema,
-      );
-      setAudio(current);
-      onRead(current);
-    } catch (caught) {
-      setError(caught);
-      onRead(undefined);
-    }
-  }
-
-  // Reads once on mount: LessonView remounts this panel by key for another Language or a new
-  // upload.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: mount only
-  useEffect(() => void load(), []);
+  // The audio that failed to play. Every read answers with new audio, which clears the alert;
+  // so does Reload audio, even when its read fails.
+  const [failed, setFailed] = useState<AdminLessonAudio>();
+  const playbackFailed = audio != null && audio === failed;
 
   return (
     <section className="card" aria-label="Current audio">
       <h4>Current audio ({languageCode})</h4>
-      {audio === undefined && error === null && <p>Loading audio…</p>}
+      {loading && <p>Loading audio…</p>}
       {audio === null && <p>No audio yet for this Language.</p>}
       {audio && (
         <>
@@ -69,7 +45,7 @@ export function CurrentAudio({
             preload="none"
             src={audio.playbackUrl}
             aria-label="Current audio player"
-            onError={() => setPlaybackFailed(true)}
+            onError={() => setFailed(audio)}
           />
         </>
       )}
@@ -80,7 +56,13 @@ export function CurrentAudio({
         </p>
       )}
       {error !== null && <ErrorMessage error={error} />}
-      <button type="button" onClick={load}>
+      <button
+        type="button"
+        onClick={() => {
+          setFailed(undefined);
+          reload();
+        }}
+      >
         Reload audio
       </button>
     </section>

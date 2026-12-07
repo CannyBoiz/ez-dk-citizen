@@ -2,9 +2,9 @@
 // Save sends the chapter with that Language's Lesson Text, and per-Source Lesson Source
 // references saved separately, with their unsaved edits reported up for the navigation
 // guards; the selected Language's audio; and publication. The Lesson, its forms' values, and
-// every Lesson command live in useLessonEditor; this page holds what it only displays.
-import { adminLessonAudioResponseSchema } from "@ez-dk-citizen/api-contracts";
-import { useEffect, useId, useRef, useState } from "react";
+// every Lesson command live in useLessonEditor, and what is known of current audio in
+// useCurrentAudio; this page holds what it only displays.
+import { useEffect, useId, useState } from "react";
 
 import { ConfirmButton } from "../../../shared/components/ConfirmButton";
 import {
@@ -22,7 +22,12 @@ import {
   languageCodes,
 } from "../../../shared/lib/languages";
 import type { Network } from "../../../shared/lib/network";
-import { AudioUpload, CurrentAudio, type UploadStatus } from "../../audio";
+import {
+  AudioUpload,
+  CurrentAudio,
+  type UploadStatus,
+  useCurrentAudio,
+} from "../../audio";
 import { SourceFinder, SourceLabel } from "../../source";
 import { type Form, sourceForm, useLessonEditor } from "../useLessonEditor";
 import { hasLessonText } from "../utils/lessonTexts";
@@ -77,22 +82,13 @@ export function LessonView({
   // the unsaved forms: this page locks on it, and App warns on it.
   const [upload, setUpload] = useState<UploadStatus>("idle");
   const uploading = upload === "active";
-  // Bumped after a completed upload, so the audio panel reads the new current rendition.
-  const [audioReads, setAudioReads] = useState(0);
-  // Whether each Language has current audio, as far as this page knows; drives the narration
-  // warning. A ref, so checks that finish late read what is known by then.
-  const hasAudio = useRef<Partial<Record<LanguageCode, boolean>>>({});
-  // Per Language, shown after saving a Lesson Text whose Language has, or may have, current audio.
-  const [narrationWarnings, setNarrationWarnings] = useState<
-    Partial<Record<LanguageCode, { audioKnown: boolean }>>
-  >({});
+  // Nothing is read until the Lesson is open, when the audio panel first shows.
+  const currentAudio = useCurrentAudio(
+    call,
+    lessonId,
+    lesson === null ? null : languageCode,
+  );
   const tabsId = useId();
-
-  // Audio once seen is never forgotten, because the Admin cannot delete audio; a failed read
-  // (undefined) only turns a remembered "no audio" into unknown.
-  function learnAudio(code: LanguageCode, exists: boolean | undefined) {
-    hasAudio.current[code] = hasAudio.current[code] || exists;
-  }
 
   const unsaved = [
     isDirty("chapter") && "Chapter",
@@ -138,8 +134,8 @@ export function LessonView({
   const formState = (form: Form, exists: boolean) =>
     isDirty(form) ? "Unsaved" : exists ? "Saved" : "Missing";
 
-  // The chapter's backend message goes on its own field; a saved Lesson Text starts the check
-  // behind the narration warning.
+  // The chapter's backend message goes on its own field; a saved Lesson Text may warn that its
+  // narration no longer matches.
   async function saveTab(code: LanguageCode, submitted: Values) {
     const savedLanguage = await editor
       .saveTab(code, submitted)
@@ -152,33 +148,7 @@ export function LessonView({
         setChapterErrors(message ? { chapter: message } : {});
         throw caught;
       });
-    if (!savedLanguage) return;
-    // The audio stays current; the admin decides whether to replace it. The check runs after
-    // the save settles, so it never holds the form.
-    void currentAudioExists(savedLanguage).then((exists) =>
-      setNarrationWarnings((current) => ({
-        ...current,
-        [savedLanguage]:
-          exists === false ? undefined : { audioKnown: exists === true },
-      })),
-    );
-  }
-
-  // What the audio panel already read, or else a fresh read; undefined when it cannot be told.
-  async function currentAudioExists(code: LanguageCode) {
-    if (hasAudio.current[code] === undefined) {
-      try {
-        const { audio } = await call(
-          {
-            method: "GET",
-            path: `/api/admin/lessons/${lessonId}/audio/${code}`,
-          },
-          adminLessonAudioResponseSchema,
-        );
-        learnAudio(code, audio !== null);
-      } catch {}
-    }
-    return hasAudio.current[code];
+    if (savedLanguage) currentAudio.textSaved(savedLanguage);
   }
 
   const textFields = (code: LanguageCode): Field[] => {
@@ -214,7 +184,7 @@ export function LessonView({
         <NewVersion
           call={call}
           lesson={lesson}
-          audioExists={currentAudioExists}
+          audioExists={currentAudio.audioExists}
           disabled={uploading}
           discards={discards}
           onOpen={onOpen}
@@ -279,28 +249,19 @@ export function LessonView({
             />
           </EditForm>
           {/* Only a Draft's text can change, so only a Draft warns. */}
-          {lesson.status === "DRAFT" && narrationWarnings[code] && (
-            <p role="status">
-              Lesson Text saved.{" "}
-              {narrationWarnings[code].audioKnown
-                ? `The current ${code} audio may no longer match it;`
-                : `Could not check for ${code} audio; if there is any, it may no longer match;`}{" "}
-              upload a new rendition if the narration needs replacing.
-            </p>
-          )}
+          {lesson.status === "DRAFT" &&
+            currentAudio.narrationWarnings[code] && (
+              <p role="status">
+                Lesson Text saved.{" "}
+                {currentAudio.narrationWarnings[code].audioKnown
+                  ? `The current ${code} audio may no longer match it;`
+                  : `Could not check for ${code} audio; if there is any, it may no longer match;`}{" "}
+                upload a new rendition if the narration needs replacing.
+              </p>
+            )}
         </div>
       ))}
-      <CurrentAudio
-        key={`${languageCode}:${audioReads}`}
-        call={call}
-        target={{ lessonId: lesson.id, languageCode }}
-        onRead={(audio) =>
-          learnAudio(
-            languageCode,
-            audio === undefined ? undefined : audio !== null,
-          )
-        }
-      />
+      <CurrentAudio languageCode={languageCode} {...currentAudio.read} />
       {/* Not keyed by Language: a failed attempt stays visible after switching tabs. */}
       <AudioUpload
         call={call}
@@ -308,16 +269,7 @@ export function LessonView({
         target={{ lessonId: lesson.id, languageCode }}
         unavailable={uploadUnavailable}
         onStatusChange={setUpload}
-        onComplete={(uploaded) => {
-          // Completion made this rendition current, whatever the panel's next read reports.
-          learnAudio(uploaded.languageCode, true);
-          // The new rendition was made for the text as it is now.
-          setNarrationWarnings((current) => ({
-            ...current,
-            [uploaded.languageCode]: undefined,
-          }));
-          setAudioReads((count) => count + 1);
-        }}
+        onComplete={(uploaded) => currentAudio.uploaded(uploaded.languageCode)}
       />
       <h3>Lesson Sources</h3>
       {lesson.lessonSources.length === 0 && <p>No Lesson Sources.</p>}
