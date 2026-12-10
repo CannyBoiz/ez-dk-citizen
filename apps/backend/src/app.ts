@@ -21,13 +21,13 @@ import { createHealthRoutes } from "./routes/health.ts";
 import { createMobileLessonRoutes } from "./routes/mobile/lessons.ts";
 import { createS3Storage, type Storage } from "./storage.ts";
 
-export interface BackendAppOptions {
+export type BackendAppOptions = {
   adminApiToken?: string;
   adminOrigins?: string[];
   data?: DataModule;
   objectKeyGenerator?: () => string;
   storage: Storage;
-}
+};
 
 // Returns the data module too, so the caller can close its pool on shutdown.
 export function createApp({ config }: { config: BackendConfig }) {
