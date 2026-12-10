@@ -11,6 +11,13 @@ test("the fake storage defaults its Media Asset identity and allows overrides", 
   const overridden = createFakeStorage({ container: "other-bucket" });
   assert.equal(overridden.provider, "s3");
   assert.equal(overridden.container, "other-bucket");
+
+  const omitted = createFakeStorage({
+    provider: undefined,
+    container: undefined,
+  });
+  assert.equal(omitted.provider, "s3");
+  assert.equal(omitted.container, "citizenship-audio");
 });
 
 test("the fake storage rejects every operation the test did not supply", async () => {

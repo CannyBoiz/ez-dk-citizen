@@ -10,9 +10,9 @@ import type {
 export function createFakeStorage(overrides: Partial<Storage> = {}): Storage {
   return new Proxy(
     {
-      provider: "s3",
-      container: "citizenship-audio",
       ...overrides,
+      provider: overrides.provider ?? "s3",
+      container: overrides.container ?? "citizenship-audio",
     } as Storage,
     {
       get: (target, name) =>
