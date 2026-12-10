@@ -53,6 +53,7 @@ test("admin Lesson routes authenticate and use the data module", async () => {
     adminApiToken: "admin-token",
     adminOrigins: ["https://admin.example"],
     data,
+    storage: createFakeStorage(),
   });
 
   const unauthorized = await app.request("/api/admin/lessons", {
@@ -155,6 +156,7 @@ test("Backend upserts a localized Lesson Text through the data module", async ()
   const app = createBackendApp(async () => undefined, {
     adminApiToken: "admin-token",
     data,
+    storage: createFakeStorage(),
   });
   const upsert = (path: string) =>
     app.request(path, {
@@ -232,6 +234,7 @@ test("Backend creates a new version through the data module and maps its refusal
   const app = createBackendApp(async () => undefined, {
     adminApiToken: "admin-token",
     data,
+    storage: createFakeStorage(),
   });
   const create = (body: unknown) =>
     app.request("/api/admin/lessons", {
@@ -325,6 +328,7 @@ test("Backend patches Lessons through the data module and maps every refusal", a
   const app = createBackendApp(async () => undefined, {
     adminApiToken: "admin-token",
     data,
+    storage: createFakeStorage(),
   });
   const patch = (body: unknown) =>
     app.request("/api/admin/lessons/7", {

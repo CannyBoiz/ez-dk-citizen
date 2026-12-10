@@ -27,7 +27,6 @@ const app = createBackendApp(() => data.checkReadiness(), {
     appendFileSync("/tmp/ez-dk-citizen-live-s3-smoke-keys", `${key}\n`);
     return key;
   },
-  storageBucket: config.s3Bucket,
   storage: createS3Storage({
     region: config.awsRegion,
     bucket: config.s3Bucket,

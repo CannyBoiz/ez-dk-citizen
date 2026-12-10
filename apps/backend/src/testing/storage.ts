@@ -8,11 +8,18 @@ import type {
 // Every operation rejects unless the test overrides it, so a route that calls
 // something the test didn't expect fails loudly instead of returning undefined.
 export function createFakeStorage(overrides: Partial<Storage> = {}): Storage {
-  return new Proxy(overrides as Storage, {
-    get: (target, name) =>
-      Reflect.get(target, name) ??
-      (() => Promise.reject(new Error("not used"))),
-  });
+  return new Proxy(
+    {
+      provider: "s3",
+      container: "citizenship-audio",
+      ...overrides,
+    } as Storage,
+    {
+      get: (target, name) =>
+        Reflect.get(target, name) ??
+        (() => Promise.reject(new Error("not used"))),
+    },
+  );
 }
 
 // Signs nothing; the URL names the key, so a test can tell which object it grants.

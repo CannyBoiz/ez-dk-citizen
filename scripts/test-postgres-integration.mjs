@@ -186,7 +186,6 @@ const data = createDataModule(process.env.DATABASE_URL, 2000);
 const app = createBackendApp(async () => undefined, {
   adminApiToken: 'integration-only-admin-token',
   storage,
-  storageBucket: 'integration-only-bucket',
   data,
 });
 const call = async (path, method, body) => {

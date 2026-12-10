@@ -10,7 +10,7 @@ import type { DataModule } from "@ez-dk-citizen/data";
 import { Hono } from "hono";
 
 import type { BackendAppOptions } from "../../app.ts";
-import { problem, refuse, refuseWith } from "../../errors/problem-details.ts";
+import { refuse, refuseWith } from "../../errors/problem-details.ts";
 import {
   logStorageFailure,
   storageFailureProblem,
@@ -27,10 +27,7 @@ const refuseCompletion = refuseWith({
 
 export function createAdminMediaRoutes(
   data: DataModule,
-  options: Pick<
-    BackendAppOptions,
-    "storage" | "storageBucket" | "objectKeyGenerator"
-  >,
+  options: Pick<BackendAppOptions, "storage" | "objectKeyGenerator">,
 ) {
   return new Hono<RequestIdEnvironment>()
     .post(
@@ -38,21 +35,12 @@ export function createAdminMediaRoutes(
       validateJson(createUploadIntentRequestSchema),
       async (c) => {
         const input = c.req.valid("json");
-        if (!options.storage || !options.storageBucket) {
-          return problem(
-            c,
-            502,
-            "storage_unavailable",
-            "Storage authorization is unavailable.",
-          );
-        }
-
         const objectKey =
           options.objectKeyGenerator?.() ?? `audio/${randomUUID()}.mp3`;
         const mediaAsset = await data.createPendingMediaAsset({
           languageCode: input.languageCode,
-          storageProvider: "s3",
-          storageContainer: options.storageBucket,
+          storageProvider: options.storage.provider,
+          storageContainer: options.storage.container,
           objectKey,
           originalFilename: input.originalFilename,
           contentType: input.contentType,
@@ -76,12 +64,7 @@ export function createAdminMediaRoutes(
             mediaAsset.value.id,
             error,
           );
-          return problem(
-            c,
-            502,
-            "storage_unavailable",
-            "Storage authorization is unavailable.",
-          );
+          return storageFailureProblem(c, error, false);
         }
         return c.json(
           uploadIntentResponseSchema.parse({
@@ -99,15 +82,6 @@ export function createAdminMediaRoutes(
       async (c) => {
         const { mediaAssetId } = c.req.valid("param");
         const input = c.req.valid("json");
-        if (!options.storage) {
-          return problem(
-            c,
-            502,
-            "storage_unavailable",
-            "Storage is unavailable.",
-          );
-        }
-
         const found = await data.getMediaAsset(mediaAssetId);
         if (!found.ok) {
           return refuseCompletion(c, found.code);

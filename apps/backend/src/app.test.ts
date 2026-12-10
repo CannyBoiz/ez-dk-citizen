@@ -8,6 +8,7 @@ import { createDataModule } from "@ez-dk-citizen/data";
 import { createApp, createBackendApp } from "./app.ts";
 import { readBackendConfig } from "./config.ts";
 import { createTestDataModule } from "./testing/data-module.ts";
+import { createFakeStorage } from "./testing/storage.ts";
 
 test("Backend composition root uses runtime configuration and checks readiness against the configured database", async (context) => {
   const config = readBackendConfig({
@@ -56,6 +57,7 @@ test("Backend answers 503 database_unavailable within the timeout when PostgreSQ
     const app = createBackendApp(async () => undefined, {
       adminApiToken: "admin-token",
       data,
+      storage: createFakeStorage(),
     });
 
     const started = performance.now();
@@ -87,6 +89,7 @@ test("Backend answers 500 when the data module fails for any other reason", asyn
         throw new Error("A bug, not an outage.");
       },
     }),
+    storage: createFakeStorage(),
   });
 
   const response = await app.request("/api/admin/sources", {
@@ -99,7 +102,9 @@ test("Backend answers 500 when the data module fails for any other reason", asyn
 
 test("Backend logs each response once with its validated or generated request ID", async (context) => {
   const log = context.mock.method(console, "log", () => undefined);
-  const app = createBackendApp(async () => undefined);
+  const app = createBackendApp(async () => undefined, {
+    storage: createFakeStorage(),
+  });
   for (const supplied of ["valid-request_1:2", "invalid request", undefined]) {
     const response = await app.request("/health", {
       headers: supplied ? { "X-Request-ID": supplied } : {},
@@ -136,6 +141,7 @@ test("Backend authenticates every admin route group before reading its body", as
   const app = createBackendApp(async () => undefined, {
     adminApiToken: "admin-token",
     adminOrigins: ["https://admin.example"],
+    storage: createFakeStorage(),
   });
 
   for (const path of [
@@ -171,6 +177,7 @@ test("Backend handles admin preflight before authentication with explicit origin
   const app = createBackendApp(async () => undefined, {
     adminApiToken: "admin-token",
     adminOrigins: ["https://admin.example"],
+    storage: createFakeStorage(),
   });
 
   for (const path of [
@@ -207,6 +214,7 @@ test("Backend handles admin preflight before authentication with explicit origin
 test("Backend rejects write bodies above 1 MiB with Problem Details", async () => {
   const app = createBackendApp(async () => undefined, {
     adminApiToken: "admin-token",
+    storage: createFakeStorage(),
   });
   const response = await app.request("/api/admin/lessons", {
     method: "POST",
@@ -230,6 +238,7 @@ test("Backend rejects write bodies above 1 MiB with Problem Details", async () =
 test("Backend sets security headers on every response of both APIs", async () => {
   const app = createBackendApp(async () => undefined, {
     adminApiToken: "admin-token",
+    storage: createFakeStorage(),
   });
 
   for (const [path, status] of [
@@ -252,7 +261,9 @@ test("Backend sets security headers on every response of both APIs", async () =>
 });
 
 test("Backend unmatched routes return Problem Details", async () => {
-  const app = createBackendApp(async () => undefined);
+  const app = createBackendApp(async () => undefined, {
+    storage: createFakeStorage(),
+  });
 
   const response = await app.request("/missing");
 

@@ -6,12 +6,16 @@ import {
 } from "@ez-dk-citizen/api-contracts";
 
 import { createBackendApp } from "../app.ts";
+import { createFakeStorage } from "../testing/storage.ts";
 
 test("Backend health is independent of PostgreSQL", async () => {
   let checks = 0;
-  const app = createBackendApp(async () => {
-    checks += 1;
-  });
+  const app = createBackendApp(
+    async () => {
+      checks += 1;
+    },
+    { storage: createFakeStorage() },
+  );
 
   const response = await app.request("/health");
 
@@ -22,7 +26,9 @@ test("Backend health is independent of PostgreSQL", async () => {
 
 test("Backend readiness reflects PostgreSQL", async (context) => {
   await context.test("ready", async () => {
-    const app = createBackendApp(async () => undefined);
+    const app = createBackendApp(async () => undefined, {
+      storage: createFakeStorage(),
+    });
     const response = await app.request("/ready");
 
     assert.equal(response.status, 200);
@@ -32,9 +38,12 @@ test("Backend readiness reflects PostgreSQL", async (context) => {
   });
 
   await context.test("unavailable", async () => {
-    const app = createBackendApp(async () => {
-      throw new Error("PostgreSQL is unavailable");
-    });
+    const app = createBackendApp(
+      async () => {
+        throw new Error("PostgreSQL is unavailable");
+      },
+      { storage: createFakeStorage() },
+    );
     const response = await app.request("/ready");
 
     assert.equal(response.status, 503);

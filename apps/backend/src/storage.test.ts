@@ -9,6 +9,16 @@ import { createS3Storage } from "./storage.ts";
 // The SHA-256 of the one byte "x".
 const checksumSha256 = "LXEWQrcmsEQBYnyp+6wy9chTD7GQPMTbAiWHF5IaSIE=";
 
+test("S3 storage carries its Media Asset provider and container", () => {
+  const storage = createS3Storage({
+    region: "eu-north-1",
+    bucket: "citizenship-audio",
+  });
+
+  assert.equal(storage.provider, "s3");
+  assert.equal(storage.container, "citizenship-audio");
+});
+
 test("playback retains its full hour after a cached credential ages", async (context) => {
   context.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2030, 0, 1) });
   await withProcessCredentials(async (issueCredentials) => {

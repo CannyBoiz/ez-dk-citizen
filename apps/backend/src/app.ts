@@ -26,8 +26,7 @@ export interface BackendAppOptions {
   adminOrigins?: string[];
   data?: DataModule;
   objectKeyGenerator?: () => string;
-  storage?: Storage;
-  storageBucket?: string;
+  storage: Storage;
 }
 
 // Returns the data module too, so the caller can close its pool on shutdown.
@@ -37,7 +36,6 @@ export function createApp({ config }: { config: BackendConfig }) {
     adminApiToken: config.adminApiToken,
     adminOrigins: config.adminOrigins,
     data,
-    storageBucket: config.s3Bucket,
     storage: createS3Storage({
       region: config.awsRegion,
       bucket: config.s3Bucket,
@@ -48,7 +46,7 @@ export function createApp({ config }: { config: BackendConfig }) {
 
 export function createBackendApp(
   checkReadiness: () => Promise<void>,
-  options: BackendAppOptions = {},
+  options: BackendAppOptions,
 ) {
   const app = new Hono<RequestIdEnvironment>();
 
