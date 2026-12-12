@@ -1,6 +1,7 @@
 import {
   type ChangeKind,
   type LessonStatus,
+  type LessonVersion,
   raiseVersion,
 } from "@ez-dk-citizen/api-contracts";
 import { and, desc, eq, inArray } from "drizzle-orm";
@@ -18,8 +19,6 @@ export function isAllowedLessonTransition(
     (from === "PUBLISHED" && to === "ARCHIVED")
   );
 }
-
-export type LessonVersion = { version: number; versionPatch: number };
 
 // The chapter's highest version, major first; only Published and Archived Lessons have one.
 export async function selectHighestVersion(
