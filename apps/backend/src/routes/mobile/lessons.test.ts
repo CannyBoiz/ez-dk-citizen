@@ -66,7 +66,10 @@ test("Backend composes localized mobile responses from Lesson aggregates", async
       return ok(publishedDetail);
     },
   });
-  const app = createBackendApp(async () => undefined, { data });
+  const app = createBackendApp(async () => undefined, {
+    data,
+    storage: createFakeStorage(),
+  });
 
   const list = await app.request("/api/mobile/lessons", {
     headers: { "X-Request-ID": "mobile-list" },
