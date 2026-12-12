@@ -1,4 +1,8 @@
-import type { ChangeKind, LessonStatus } from "@ez-dk-citizen/api-contracts";
+import {
+  type ChangeKind,
+  type LessonStatus,
+  raiseVersion,
+} from "@ez-dk-citizen/api-contracts";
 import { and, desc, eq, inArray } from "drizzle-orm";
 
 import type { DataTransaction } from "../../db/database.ts";
@@ -45,11 +49,7 @@ export function nextVersion(
 ) {
   if (!highest) return ok({ version: 1, versionPatch: 0 });
   if (changeKind === undefined) return fail("change_kind_required");
-  return ok(
-    changeKind === "content"
-      ? { version: highest.version + 1, versionPatch: 0 }
-      : { version: highest.version, versionPatch: highest.versionPatch + 1 },
-  );
+  return ok(raiseVersion(highest, changeKind));
 }
 
 export function isEditableLesson(status: LessonStatus) {

@@ -50,13 +50,6 @@ export function highestVersionLesson(
   );
 }
 
-// A content change raises major and resets patch (2.1 -> 3.0); a fix raises patch (2.1 -> 2.2).
-export function raiseVersion(highest: Version, changeKind: ChangeKind) {
-  return changeKind === "content"
-    ? { version: highest.version + 1, versionPatch: 0 }
-    : { version: highest.version, versionPatch: highest.versionPatch + 1 };
-}
-
 // "11 Oct 2026" in the admin's time zone, spelled the same whatever the browser's locale.
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   day: "numeric",

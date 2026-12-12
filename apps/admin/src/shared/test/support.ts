@@ -9,10 +9,12 @@ import type {
   LessonDetail,
   LessonSummary,
   PatchLessonRequest,
+  ProblemCode,
   SourceResponse,
   UpdateSourceRequest,
   UpsertLessonSourceRequest,
 } from "@ez-dk-citizen/api-contracts";
+import { raiseVersion } from "@ez-dk-citizen/api-contracts";
 import {
   act,
   fireEvent,
@@ -22,6 +24,7 @@ import {
 } from "@testing-library/react";
 import { expect } from "vitest";
 
+import { highestVersion } from "../../features/lesson/utils/versions";
 import type { TextClipboard } from "../lib/clipboard";
 import type {
   BackendRequest,
@@ -42,7 +45,7 @@ export const lessons = { items: [] };
 
 export function problem(
   status: number,
-  code: string,
+  code: ProblemCode,
   detail: string,
   requestId: string,
 ) {
@@ -287,14 +290,7 @@ export function fakeBackend(
           "This publication does not replace the chapter's current Published Lesson.",
           "req-409-published",
         );
-      const [highest] = lessons
-        .filter(
-          (other) => other.chapter === lesson.chapter && other.version !== null,
-        )
-        .sort(
-          (a, b) =>
-            b.version! - a.version! || b.versionPatch! - a.versionPatch!,
-        );
+      const highest = highestVersion(lessons, lesson.chapter);
       if (highest && !changeKind)
         return {
           status: 422,
@@ -316,14 +312,9 @@ export function fakeBackend(
         };
       Object.assign(
         lesson,
-        !highest
-          ? { version: 1, versionPatch: 0 }
-          : changeKind === "content"
-            ? { version: highest.version! + 1, versionPatch: 0 }
-            : {
-                version: highest.version,
-                versionPatch: highest.versionPatch! + 1,
-              },
+        highest && changeKind
+          ? raiseVersion(highest, changeKind)
+          : { version: 1, versionPatch: 0 },
       );
       if (published) {
         published.status = "ARCHIVED";

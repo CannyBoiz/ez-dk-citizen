@@ -18,6 +18,7 @@ import {
   mobileLessonSummarySchema,
   patchLessonRequestSchema,
   problemDetailsSchema,
+  raiseVersion,
   readinessResponseSchema,
   sourceIdParamsSchema,
   updateSourceRequestSchema,
@@ -475,6 +476,20 @@ test("only a publication carries a change kind, and only content or fix", () => 
       [["changeKind"]],
     );
   }
+});
+
+test("a content change raises major and resets patch", () => {
+  assert.deepEqual(raiseVersion({ version: 2, versionPatch: 1 }, "content"), {
+    version: 3,
+    versionPatch: 0,
+  });
+});
+
+test("a fix raises patch and keeps major", () => {
+  assert.deepEqual(raiseVersion({ version: 2, versionPatch: 1 }, "fix"), {
+    version: 2,
+    versionPatch: 2,
+  });
 });
 
 test("only a publication names the Published Lesson it replaces, by its ID", () => {
