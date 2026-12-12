@@ -62,10 +62,12 @@ export const createLessonRequestSchema = z.union([
 // major and resets patch (2.1 -> 3.0), a fix raises patch (2.1 -> 2.2).
 export const changeKindSchema = z.enum(["content", "fix"]);
 
+type LessonVersion = { version: number; versionPatch: number };
+
 export function raiseVersion(
-  highest: { version: number; versionPatch: number },
+  highest: LessonVersion,
   changeKind: ChangeKind,
-) {
+): LessonVersion {
   return changeKind === "content"
     ? { version: highest.version + 1, versionPatch: 0 }
     : { version: highest.version, versionPatch: highest.versionPatch + 1 };

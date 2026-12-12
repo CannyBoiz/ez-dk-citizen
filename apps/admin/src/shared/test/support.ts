@@ -24,7 +24,6 @@ import {
 } from "@testing-library/react";
 import { expect } from "vitest";
 
-import { highestVersion } from "../../features/lesson/utils/versions";
 import type { TextClipboard } from "../lib/clipboard";
 import type {
   BackendRequest,
@@ -290,7 +289,17 @@ export function fakeBackend(
           "This publication does not replace the chapter's current Published Lesson.",
           "req-409-published",
         );
-      const highest = highestVersion(lessons, lesson.chapter);
+      const [highest] = lessons
+        .flatMap(({ chapter, version, versionPatch }) =>
+          chapter === lesson.chapter &&
+          version !== null &&
+          versionPatch !== null
+            ? [{ version, versionPatch }]
+            : [],
+        )
+        .sort(
+          (a, b) => b.version - a.version || b.versionPatch - a.versionPatch,
+        );
       if (highest && !changeKind)
         return {
           status: 422,
