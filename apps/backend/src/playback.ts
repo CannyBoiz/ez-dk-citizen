@@ -1,6 +1,5 @@
 import type { Context } from "hono";
 
-import { problem } from "./errors/problem-details.ts";
 import { logStorageFailure, storageFailureProblem } from "./errors/storage.ts";
 import type { RequestIdEnvironment } from "./middleware/request-id.ts";
 import type { Storage } from "./storage.ts";
@@ -9,11 +8,9 @@ import type { Storage } from "./storage.ts";
 // and returns the storage problem response for the route to send.
 export async function authorizePlayback(
   c: Context<RequestIdEnvironment>,
-  storage: Storage | undefined,
+  storage: Storage,
   audio: { mediaAssetId: number; objectKey: string },
 ): Promise<{ playbackUrl: string; playbackExpiresAt: string } | Response> {
-  if (!storage)
-    return problem(c, 502, "storage_unavailable", "Storage is unavailable.");
   try {
     const { playbackUrl, expiresAt } =
       await storage.createPlaybackAuthorization(audio.objectKey);

@@ -25,6 +25,8 @@ export type UploadInput = {
 export type StoredObject = { contentType?: string; sizeBytes?: number };
 
 export interface Storage {
+  readonly provider: "s3";
+  readonly container: string;
   createUploadAuthorization(input: UploadInput): Promise<UploadAuthorization>;
   inspectObject(key: string): Promise<StoredObject>;
   createPlaybackAuthorization(key: string): Promise<{
@@ -81,6 +83,8 @@ export function createS3Storage(input: {
     }
   }
   return {
+    provider: "s3",
+    container: input.bucket,
     async createUploadAuthorization(upload) {
       const authorization = await authorize(
         new PutObjectCommand({

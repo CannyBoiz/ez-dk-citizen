@@ -37,7 +37,6 @@ export function useBackend() {
     adminApiToken: "admin-token",
     data,
     storage,
-    storageBucket: "citizenship-audio",
   });
   const request = (path: string, method = "GET", body?: unknown) =>
     app.request(`/api/admin${path}`, {

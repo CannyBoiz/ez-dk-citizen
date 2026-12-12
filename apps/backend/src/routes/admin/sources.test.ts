@@ -8,6 +8,7 @@ import { fail, ok } from "@ez-dk-citizen/data";
 
 import { createBackendApp } from "../../app.ts";
 import { createTestDataModule } from "../../testing/data-module.ts";
+import { createFakeStorage } from "../../testing/storage.ts";
 
 test("Backend creates and lists canonical Sources through the data module", async () => {
   const source = sourceResponseSchema.parse({
@@ -29,6 +30,7 @@ test("Backend creates and lists canonical Sources through the data module", asyn
   const app = createBackendApp(async () => undefined, {
     adminApiToken: "admin-token",
     data,
+    storage: createFakeStorage(),
   });
 
   const unauthorized = await app.request("/api/admin/sources", {
@@ -152,6 +154,7 @@ test("Backend maps Source corrections and their refusals from the data module", 
   const app = createBackendApp(async () => undefined, {
     adminApiToken: "admin-token",
     data,
+    storage: createFakeStorage(),
   });
   const update = (id: number | string, body: unknown) =>
     app.request(`/api/admin/sources/${id}`, {

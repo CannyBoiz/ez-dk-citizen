@@ -8,6 +8,7 @@ import { fail, ok } from "@ez-dk-citizen/data";
 
 import { createBackendApp } from "../../app.ts";
 import { createTestDataModule } from "../../testing/data-module.ts";
+import { createFakeStorage } from "../../testing/storage.ts";
 
 test("Backend replaces and detaches Draft Lesson Sources through the data module", async (context) => {
   const log = context.mock.method(console, "log", () => undefined);
@@ -47,6 +48,7 @@ test("Backend replaces and detaches Draft Lesson Sources through the data module
   const app = createBackendApp(async () => undefined, {
     adminApiToken: "admin-token",
     data,
+    storage: createFakeStorage(),
   });
 
   const unauthorized = await app.request("/api/admin/lessons/7/sources/3", {
@@ -146,6 +148,7 @@ test("Backend maps Lesson Source refusals from the data module", async () => {
   const app = createBackendApp(async () => undefined, {
     adminApiToken: "admin-token",
     data,
+    storage: createFakeStorage(),
   });
 
   for (const method of ["PUT", "DELETE"]) {

@@ -74,15 +74,6 @@ export function createAdminLessonRoutes(
       validateRequest("param", lessonIdParamsSchema),
       async (c) => {
         const { lessonId: id } = c.req.valid("param");
-        if (!options.storage) {
-          return problem(
-            c,
-            502,
-            "storage_unavailable",
-            "Storage is unavailable.",
-          );
-        }
-
         const deleted = await data.deleteLesson(id);
         if (!deleted.ok) {
           return refuseDeletion(c, deleted.code);
