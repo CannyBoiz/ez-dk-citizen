@@ -9,10 +9,12 @@ import type {
   LessonDetail,
   LessonSummary,
   PatchLessonRequest,
+  ProblemCode,
   SourceResponse,
   UpdateSourceRequest,
   UpsertLessonSourceRequest,
 } from "@ez-dk-citizen/api-contracts";
+import { raiseVersion } from "@ez-dk-citizen/api-contracts";
 import {
   act,
   fireEvent,
@@ -42,7 +44,7 @@ export const lessons = { items: [] };
 
 export function problem(
   status: number,
-  code: string,
+  code: ProblemCode,
   detail: string,
   requestId: string,
 ) {
@@ -288,12 +290,15 @@ export function fakeBackend(
           "req-409-published",
         );
       const [highest] = lessons
-        .filter(
-          (other) => other.chapter === lesson.chapter && other.version !== null,
+        .flatMap(({ chapter, version, versionPatch }) =>
+          chapter === lesson.chapter &&
+          version !== null &&
+          versionPatch !== null
+            ? [{ version, versionPatch }]
+            : [],
         )
         .sort(
-          (a, b) =>
-            b.version! - a.version! || b.versionPatch! - a.versionPatch!,
+          (a, b) => b.version - a.version || b.versionPatch - a.versionPatch,
         );
       if (highest && !changeKind)
         return {
@@ -316,14 +321,9 @@ export function fakeBackend(
         };
       Object.assign(
         lesson,
-        !highest
-          ? { version: 1, versionPatch: 0 }
-          : changeKind === "content"
-            ? { version: highest.version! + 1, versionPatch: 0 }
-            : {
-                version: highest.version,
-                versionPatch: highest.versionPatch! + 1,
-              },
+        highest && changeKind
+          ? raiseVersion(highest, changeKind)
+          : { version: 1, versionPatch: 0 },
       );
       if (published) {
         published.status = "ARCHIVED";

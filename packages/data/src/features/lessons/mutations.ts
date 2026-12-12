@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type {
   CreateLessonRequest,
+  LessonVersion,
   PatchLessonRequest,
   UpsertLessonSourceRequest,
   UpsertLessonTextRequest,
@@ -22,7 +23,6 @@ import { fail, ok } from "../../outcome.ts";
 import {
   isAllowedLessonTransition,
   isEditableLesson,
-  type LessonVersion,
   lockEditableDraft,
   nextUpdatedAt,
   nextVersion,

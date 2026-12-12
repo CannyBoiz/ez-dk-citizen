@@ -1,4 +1,7 @@
-import { problemDetailsSchema } from "@ez-dk-citizen/api-contracts";
+import {
+  type ProblemCode,
+  problemDetailsSchema,
+} from "@ez-dk-citizen/api-contracts";
 import { type DataModule, isDatabaseUnavailable } from "@ez-dk-citizen/data";
 import type { Context, Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
@@ -20,7 +23,7 @@ const problemTitles = {
 export function problem(
   c: Context<RequestIdEnvironment>,
   status: keyof typeof problemTitles,
-  code: string,
+  code: ProblemCode,
   detail: string,
   errors?: Array<{ path: Array<string | number>; message: string }>,
 ) {

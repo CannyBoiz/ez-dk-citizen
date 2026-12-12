@@ -11,6 +11,7 @@ import {
   type LessonDetail,
   type LessonSummary,
   lessonListResponseSchema,
+  raiseVersion,
 } from "@ez-dk-citizen/api-contracts";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -24,7 +25,6 @@ import {
   formatVersion,
   highestVersion,
   lessonVersion,
-  raiseVersion,
 } from "../utils/versions";
 
 const archiveWarning =

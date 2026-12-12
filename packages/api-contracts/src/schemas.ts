@@ -62,6 +62,18 @@ export const createLessonRequestSchema = z.union([
 // major and resets patch (2.1 -> 3.0), a fix raises patch (2.1 -> 2.2).
 export const changeKindSchema = z.enum(["content", "fix"]);
 
+// A Published or Archived Lesson's `major.patch` version.
+export type LessonVersion = { version: number; versionPatch: number };
+
+export function raiseVersion(
+  highest: LessonVersion,
+  changeKind: ChangeKind,
+): LessonVersion {
+  return changeKind === "content"
+    ? { version: highest.version + 1, versionPatch: 0 }
+    : { version: highest.version, versionPatch: highest.versionPatch + 1 };
+}
+
 export const upsertLessonTextRequestSchema = z.strictObject({
   title: nonBlankText,
   content: nonBlankText,
@@ -297,13 +309,49 @@ export const completeMediaAssetResponseSchema = z.strictObject({
   lessonAudio: lessonAudioResponseSchema,
 });
 
+// Every code the Backend sends in Problem Details; the Admin branches on some of them.
+export const problemCodeSchema = z.enum([
+  // Data module outcomes, through the Backend's refusal table and patchLesson.
+  "unsupported_language",
+  "lesson_not_found",
+  "lesson_text_not_found",
+  "lesson_not_copyable",
+  "lesson_not_editable",
+  "lesson_lifecycle_conflict",
+  "lesson_publication_incomplete",
+  "published_lesson_conflict",
+  "lesson_unchanged",
+  "lesson_version_conflict",
+  "lesson_archived",
+  "media_asset_not_found",
+  "media_asset_not_pending",
+  "media_asset_failed",
+  "invalid_uploaded_media",
+  "media_asset_rebind_conflict",
+  "source_not_found",
+  "source_url_conflict",
+  // Storage.
+  "upload_incomplete",
+  "storage_timeout",
+  "storage_unavailable",
+  // Middleware and the app.
+  "authentication_required",
+  "body_too_large",
+  "invalid_content_type",
+  "validation_failed",
+  "malformed_json",
+  "not_found",
+  "database_unavailable",
+  "internal_error",
+]);
+
 export const problemDetailsSchema = z.strictObject({
   type: z.url(),
   title: z.string(),
   status: positiveInteger,
   detail: z.string(),
   instance: z.string(),
-  code: z.string().min(1),
+  code: problemCodeSchema,
   requestId: z.string().min(1),
   errors: z
     .array(
@@ -343,6 +391,7 @@ export type AdminLessonAudioResponse = z.infer<
 export type MobileLessonListResponse = z.infer<
   typeof mobileLessonListResponseSchema
 >;
+export type ProblemCode = z.infer<typeof problemCodeSchema>;
 export type ProblemDetails = z.infer<typeof problemDetailsSchema>;
 export type CreateUploadIntentRequest = z.infer<
   typeof createUploadIntentRequestSchema

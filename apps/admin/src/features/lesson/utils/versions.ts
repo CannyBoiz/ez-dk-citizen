@@ -1,9 +1,11 @@
 // Lesson versions as the admin sees them. Publication gives a Lesson its `major.patch`
 // version, so Published and Archived Lessons are named by it, and Drafts, which have none
 // yet, by the day they were created.
-import type { ChangeKind, LessonSummary } from "@ez-dk-citizen/api-contracts";
-
-type Version = { version: number; versionPatch: number };
+import type {
+  ChangeKind,
+  LessonSummary,
+  LessonVersion,
+} from "@ez-dk-citizen/api-contracts";
 
 export const changeKindLabels: Record<ChangeKind, string> = {
   content: "Content change",
@@ -13,13 +15,13 @@ export const changeKindLabels: Record<ChangeKind, string> = {
 export function lessonVersion({
   version,
   versionPatch,
-}: Pick<LessonSummary, "version" | "versionPatch">): Version | undefined {
+}: Pick<LessonSummary, "version" | "versionPatch">): LessonVersion | undefined {
   return version === null || versionPatch === null
     ? undefined
     : { version, versionPatch };
 }
 
-export function formatVersion({ version, versionPatch }: Version) {
+export function formatVersion({ version, versionPatch }: LessonVersion) {
   return `${version}.${versionPatch}`;
 }
 
@@ -48,13 +50,6 @@ export function highestVersionLesson(
         lesson.versionPatch === highest.versionPatch,
     )
   );
-}
-
-// A content change raises major and resets patch (2.1 -> 3.0); a fix raises patch (2.1 -> 2.2).
-export function raiseVersion(highest: Version, changeKind: ChangeKind) {
-  return changeKind === "content"
-    ? { version: highest.version + 1, versionPatch: 0 }
-    : { version: highest.version, versionPatch: highest.versionPatch + 1 };
 }
 
 // "11 Oct 2026" in the admin's time zone, spelled the same whatever the browser's locale.

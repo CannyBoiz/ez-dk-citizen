@@ -1,4 +1,5 @@
 import {
+  type ProblemCode,
   type ProblemDetails,
   problemDetailsSchema,
 } from "@ez-dk-citizen/api-contracts";
@@ -11,7 +12,7 @@ type BackendErrorDetails = Partial<
 
 export class BackendError extends Error {
   readonly status?: number;
-  readonly code?: string;
+  readonly code?: ProblemCode;
   readonly requestId?: string;
   readonly errors?: ProblemDetails["errors"];
 

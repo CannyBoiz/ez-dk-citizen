@@ -1,4 +1,9 @@
-import type { ChangeKind, LessonStatus } from "@ez-dk-citizen/api-contracts";
+import {
+  type ChangeKind,
+  type LessonStatus,
+  type LessonVersion,
+  raiseVersion,
+} from "@ez-dk-citizen/api-contracts";
 import { and, desc, eq, inArray } from "drizzle-orm";
 
 import type { DataTransaction } from "../../db/database.ts";
@@ -14,8 +19,6 @@ export function isAllowedLessonTransition(
     (from === "PUBLISHED" && to === "ARCHIVED")
   );
 }
-
-export type LessonVersion = { version: number; versionPatch: number };
 
 // The chapter's highest version, major first; only Published and Archived Lessons have one.
 export async function selectHighestVersion(
@@ -45,11 +48,7 @@ export function nextVersion(
 ) {
   if (!highest) return ok({ version: 1, versionPatch: 0 });
   if (changeKind === undefined) return fail("change_kind_required");
-  return ok(
-    changeKind === "content"
-      ? { version: highest.version + 1, versionPatch: 0 }
-      : { version: highest.version, versionPatch: highest.versionPatch + 1 },
-  );
+  return ok(raiseVersion(highest, changeKind));
 }
 
 export function isEditableLesson(status: LessonStatus) {
